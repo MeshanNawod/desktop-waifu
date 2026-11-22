@@ -409,3 +409,7 @@ Installer built with [PyInstaller](https://pyinstaller.org) (GPL-2.0 with the bo
 
 If you made something used here and the credit is missing or wrong, please
 [open an issue](https://github.com/MeshanNawod/desktop-waifu/issues) and it will be fixed right away.
+
+## License
+
+This project is licensed under the GNU General Public License v2.0 or later (GPL-2.0-or-later). See [LICENSE](LICENSE).
