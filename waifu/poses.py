@@ -10,7 +10,9 @@ import re
 
 # held body poses (drawn by the 3D renderers; "sit" / "lie" work on every character)
 HELD = ("sit", "lie", "kneel", "squat", "bow", "hands_up", "salute", "peace", "think", "arms_crossed",
-        "hands_on_hips", "t_pose", "dance", "hug_self", "shy")
+        "hands_on_hips", "t_pose", "dance", "hug_self", "shy",
+        "ayubowan", "clap", "shrug", "facepalm", "stretch", "cheer", "hands_behind", "look_around",
+        "point", "thumbs_up", "cover_eyes", "flex", "yawn")
 # one-shot actions (CharacterWindow.do_cute and friends)
 ONESHOT = ("stand", "jump", "hop_hop", "twirl", "nya", "heart", "kiss", "wave", "turn_around", "face_me", "sleep",
            "sing", "hum", "plant", "plant_trees")
@@ -33,6 +35,19 @@ PATTERNS: list[tuple[str, str]] = [
     ("dance", r"\b(dance|dancing|boogie)\b"),
     ("hug_self", r"\b(hug yourself|self hug|you cold)\b"),
     ("shy", r"\b(be shy|shy pose|cute pose)\b"),
+    ("ayubowan", r"\b(ayubowan|namaste|pray(ing)?|palms together|greet me)\b"),
+    ("clap", r"\b(clap|clapping|applause|applaud)\b"),
+    ("shrug", r"\b(shrug|shrugging)\b"),
+    ("facepalm", r"\b(face ?palm)\b"),
+    ("stretch", r"\b(stretch|stretching)\b"),
+    ("cheer", r"\b(cheer|cheering|go team)\b"),
+    ("hands_behind", r"\b(hands behind (your )?back)\b"),
+    ("look_around", r"\b(look around|looking around)\b"),
+    ("point", r"\b(point( at me)?|pointing)\b"),
+    ("thumbs_up", r"\b(thumbs? up|good job|nice one)\b"),
+    ("cover_eyes", r"\b(cover (your )?eyes|peekaboo|peek a boo)\b"),
+    ("flex", r"\b(flex|show (me )?your muscles?|strong pose)\b"),
+    ("yawn", r"\b(yawn|yawning)\b"),
     ("plant_trees", r"\b(plant (some |a |the )?trees?|grow (some )?trees?)\b"),
     ("plant", r"\b(plant (a |some )?(flowers?|seeds?)|garden(ing)?)\b"),
     ("hum", r"\b(hum|humming)\b"),
