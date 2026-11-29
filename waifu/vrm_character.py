@@ -198,6 +198,66 @@ def body_pose(name: str, t: float, add, P: dict, beat: float = 0.0) -> tuple[flo
         for side, sgn in (("left", 1), ("right", -1)):
             add(f"{side}UpperLeg", _rz(sgn * -5))
         return 0.0, None
+    if name == "ayubowan":        # Sri Lankan greeting: palms pressed together at the chest, a gentle bow
+        P.update(_arm_pair(-44, -24, -66, -112, -14))
+        P.update({"leftHand": _rx(-12), "rightHand": _rx(-12)})
+        add("spine", _rx(12 + math.sin(t * 1.3) * 2))
+        add("neck", _rx(6))
+        add("head", _rx(10))
+        return 0.0, None
+    if name == "clap":            # clapping in front of her chest
+        c = abs(math.sin(t * 9))
+        P.update(_arm_pair(-48, -22, -62, -78 - c * 30, -10))
+        add("head", _rz(math.sin(t * 4.5) * 5))
+        return 0.0, None
+    if name == "shrug":           # "who knows~?": forearms out, palms up, shoulders raised
+        lift = 10 + math.sin(t * 2.4) * 3
+        P.update({"leftUpperArm": _rz(-64), "rightUpperArm": _rz(64),
+                  "leftLowerArm": q_mul(_ry(-62), _rz(22)), "rightLowerArm": q_mul(_ry(62), _rz(-22)),
+                  "leftHand": _rx(25), "rightHand": _rx(25),
+                  "leftShoulder": _rz(lift), "rightShoulder": _rz(-lift)})
+        add("head", _rz(10))
+        return 0.0, None
+    if name == "facepalm":        # hand over her face, head dropped: "aney..."
+        P.update({"rightUpperArm": q_mul(q_mul(_rx(-34), _ry(26)), _rz(66)), "rightLowerArm": q_mul(_ry(132), _rz(-14)),
+                  "leftUpperArm": q_mul(_rx(-22), _rz(-76)), "leftLowerArm": _ry(-82)})
+        add("spine", _rx(6))
+        add("head", q_mul(_rx(16), _rz(math.sin(t * 1.1) * 4)))
+        return 0.0, None
+    if name in ("stretch", "cheer", "hands_behind", "look_around"):
+        P.update(gesture_pose(name, t))
+        return 0.0, None
+    if name == "point":           # pointing straight at you
+        P.update({"rightUpperArm": q_mul(_rx(-70), _rz(-30)), "rightLowerArm": _rz(-6), "rightHand": _rx(-8)})
+        add("head", _rz(-6))
+        add("chest", _ry(-8))
+        return 0.0, None
+    if name == "thumbs_up":       # arm out in front, thumb up, a confident little nod
+        nod = math.sin(t * 2.0) * 4
+        P.update({"rightUpperArm": q_mul(_rx(-48), _rz(-40)), "rightLowerArm": q_mul(_ry(48), _rz(-60)),
+                  "rightHand": _rz(-15),
+                  "leftUpperArm": q_mul(_rx(12), _rz(-48)), "leftLowerArm": q_mul(_rz(-78), _ry(18))})
+        add("head", q_mul(_rx(nod), _rz(-6)))
+        return 0.0, None
+    if name == "cover_eyes":      # both hands over her eyes, peeking now and then
+        peek = max(0.0, math.sin(t * 1.4)) ** 6 * 18
+        P.update(_arm_pair(-46, -32, -64, -138 + peek, -24))
+        add("head", _rx(10))
+        add("spine", _rx(4))
+        return 0.0, None
+    if name == "flex":            # showing off her (tiny) muscles
+        b = math.sin(t * 3.0) * 6
+        P.update({"leftUpperArm": q_mul(_rx(-10), _rz(-4)), "rightUpperArm": q_mul(_rx(-10), _rz(4)),
+                  "leftLowerArm": q_mul(_rz(95), _ry(-100 - b)), "rightLowerArm": q_mul(_rz(-95), _ry(100 + b))})
+        add("chest", _rx(-6))
+        add("head", _rx(-6))
+        return 0.0, None
+    if name == "yawn":            # one hand over her mouth, the other arm stretched up
+        P.update({"rightUpperArm": q_mul(q_mul(_rx(-28), _ry(28)), _rz(70)), "rightLowerArm": q_mul(_ry(122), _rz(-12)),
+                  "leftUpperArm": _rz(78), "leftLowerArm": _rz(10)})
+        add("head", q_mul(_rx(-14), _rz(math.sin(t * 0.8) * 5)))
+        add("spine", _rx(-6))
+        return 0.0, None
     if name == "t_pose":
         for b in ("leftUpperArm", "rightUpperArm", "leftLowerArm", "rightLowerArm", "leftHand", "rightHand"):
             P[b] = IDENTITY_Q
