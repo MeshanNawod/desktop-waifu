@@ -147,6 +147,7 @@ Some headpats (or saying **sorry**) calm her down. Keep hitting her and she brea
 ## Pets and toys
 
 The pets are **animated 3D animals** (a chubby tabby cat, a Shiba Inu puppy and a bunny, CC0 models by [Quaternius](https://quaternius.com)): they walk, run, eat, jump, dance and react, rendered with the same toon shading as her.
+Prefer the original drawn pets? Right-click → 🐾 Pets & toys → **🎨 Pet style → Classic 2D** (switch back any time).
 
 Right-click → **🐾 Pets & toys** to bring out **Mochi the kitten, Kuri the puppy, Usa the bunny**, a **bouncy ball**,
 a **teddy bear** and a **yarn ball**. Each one lives on your desktop with real physics.

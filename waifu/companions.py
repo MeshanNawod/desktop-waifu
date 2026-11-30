@@ -761,6 +761,8 @@ class Pet(Thing):
         self._react = ("", 0.0)               # a short one-off animation (hurt / eat / happy) and how long
         self._last_draw = time.monotonic()
         try:                                  # a real animated 3D animal (CC0 models by Quaternius)
+            if getattr(play.cfg, "pet_style", "3d") != "3d":
+                raise RuntimeError("classic 2D pets chosen")
             from .pet3d import Pet3D
             dpr = self.devicePixelRatioF() or 1.0
             self.p3d = Pet3D(kind, self.width(), self.height() - 18, dpr)
@@ -1566,6 +1568,17 @@ class Playground(QObject):
         if announce:
             self.event.emit("arrived", kind)
         return t
+
+    def set_pet_style(self, style: str) -> None:
+        """3D animals or the classic 2D drawn pets: swap every pet that's out, right where it stands."""
+        self.cfg.pet_style = style
+        self.cfg.save()
+        for t in [t for t in self.things if isinstance(t, Pet)]:
+            x, kind = t.center().x(), t.kind
+            self.remove(kind)
+            nt = self.add(kind, announce=False)
+            if nt is not None:
+                nt.place(x)
 
     def remove(self, kind: str) -> None:
         for t in [t for t in self.things if t.kind == kind]:

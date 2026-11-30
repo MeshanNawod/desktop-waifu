@@ -99,6 +99,7 @@ class Config:
     companions: list[str] = field(default_factory=list)   # pets & toys out on the desktop
 
     plants: list = field(default_factory=list)            # her garden on the taskbar
+    pet_style: str = "3d"                  # 3d (animated 3D animals) | 2d (the classic drawn pets)
     garden_minutes: float = 30.0           # how long a flower takes to bloom
 
     # Looking after you

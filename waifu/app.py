@@ -1200,6 +1200,12 @@ class WaifuApp(QObject):
                 pt.addAction(act)
             pt.addSeparator()
         pt.addSeparator()
+        style = pt.addMenu("🎨 Pet style")
+        for key, lbl in (("3d", "3D animated animals"), ("2d", "Classic 2D (drawn)")):
+            a = QAction(lbl, style, checkable=True, checked=getattr(self.cfg, "pet_style", "3d") == key)
+            a.triggered.connect(lambda _=False, k=key: self.play.set_pet_style(k))
+            style.addAction(a)
+        pt.addSeparator()
         do = pt.addMenu("✨ Ask her to…")
         has_pet = any(k in out for k in PETS)
         for nm, lbl, ok in (("pet", "🤲 Pet her pet", has_pet), ("cuddle", "🤗 Cuddle her pet", has_pet),
