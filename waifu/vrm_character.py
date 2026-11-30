@@ -35,6 +35,11 @@ EMOTION_EXPR = {
     "struggling": {"surprised": 0.55, "angry": 0.3, "aa": 0.35},
     "pout": {"angry": 0.3, "ou": 0.6},
     "squeezed": {"blink": 1.0, "ou": 0.55, "happy": 0.15},
+    "fear": {"surprised": 0.75, "sad": 0.45},
+    "disgust": {"angry": 0.45, "ou": 0.4, "blink": 0.3},
+    "guilt": {"sad": 0.6, "relaxed": 0.2, "blink": 0.2},
+    "shame": {"relaxed": 0.5, "blink": 0.6, "sad": 0.2},
+    "pride": {"happy": 0.7, "blink": 0.35},
 }
 ARM_DOWN = 77.0
 
@@ -224,6 +229,8 @@ def body_pose(name: str, t: float, add, P: dict, beat: float = 0.0) -> tuple[flo
         return 0.03 * abs(math.sin(ph * 2)), None
     if name.startswith("groove_"):
         return groove_pose(name[7:], t, beat, add, P)
+    if name.startswith("feel_"):
+        return feel_pose(name[5:], t, add, P)
     base, _, sd = name.rpartition("_")
     if base == "peer" and sd in ("l", "r"):    # squinting at your screen, hand shading her eyes, leaning in
         s = 1 if sd == "l" else -1
@@ -316,6 +323,101 @@ def body_pose(name: str, t: float, add, P: dict, beat: float = 0.0) -> tuple[flo
         add("leftLowerLeg", _rx(58))
         P.update(_arm_pair(10, 0, -60, -20, 0))
         add("head", _rx(-28))
+        return 0.0, None
+    return 0.0, None
+
+
+FINGERS = ("Index", "Middle", "Ring", "Little")
+HAND_SHAPES = {          # (proximal, intermediate, distal) curl in degrees, thumb curl
+    "relaxed": ((14, 20, 10), 12),
+    "soft": ((26, 38, 22), 18),
+    "grip": ((58, 78, 50), 30),
+    "fist": ((80, 98, 70), 42),
+    "open": ((2, 3, 2), 0),
+}
+
+
+def hand_shape(P: dict, side: str, shape: str, t: float = 0.0) -> None:
+    """Curl her fingers. Left fingers point +X and curl toward the palm with _rz(-); the right hand mirrors."""
+    s = 1 if side == "left" else -1
+    if shape == "peace":                      # V-sign: index + middle up, the rest folded
+        for i, f in enumerate(FINGERS):
+            curl = (3, 4, 2) if i < 2 else (80, 98, 70)
+            spread = (-8, 8, 0, 0)[i]
+            P[f"{side}{f}Proximal"] = q_mul(_ry(s * spread), _rz(-s * curl[0]))
+            P[f"{side}{f}Intermediate"] = _rz(-s * curl[1])
+            P[f"{side}{f}Distal"] = _rz(-s * curl[2])
+        P[f"{side}ThumbProximal"] = _ry(s * 38)
+        P[f"{side}ThumbDistal"] = _ry(s * 30)
+        return
+    (a, b, c), th = HAND_SHAPES.get(shape, HAND_SHAPES["relaxed"])
+    wiggle = math.sin(t * 1.3 + s) * 3 if shape in ("relaxed", "soft") else 0.0
+    for i, f in enumerate(FINGERS):
+        k = 1.0 + i * 0.12                    # outer fingers curl a little more, like real hands
+        P[f"{side}{f}Proximal"] = _rz(-s * (a * k + wiggle * (i % 2)))
+        P[f"{side}{f}Intermediate"] = _rz(-s * b * k)
+        P[f"{side}{f}Distal"] = _rz(-s * c * k)
+    P[f"{side}ThumbProximal"] = _ry(s * th)
+    P[f"{side}ThumbDistal"] = _ry(s * th * 0.8)
+
+
+def feel_pose(feeling: str, t: float, add, P: dict) -> tuple[float, str | None]:
+    """Body language for the nine feelings (held for a few seconds after a touch)."""
+    if feeling == "joy":                  # hands clasped under her chin, bouncing
+        P.update(_arm_pair(-40, -25, -62, -112, -10))
+        add("head", _rz(8 + math.sin(t * 6) * 4))
+        add("spine", _rz(math.sin(t * 6) * 3))
+        return 0.025 * abs(math.sin(t * 8)), None
+    if feeling == "fear":                 # cowering behind her arms, knees bent, trembling
+        P.update(_arm_pair(-62, -30, -42, -132, 8))
+        shake = math.sin(t * 47) * 2.2
+        for leg, sgn in (("left", 1), ("right", -1)):
+            P[f"{leg}UpperLeg"] = q_mul(_rx(-22), _rz(sgn * 4))
+            P[f"{leg}LowerLeg"] = _rx(38)
+        add("spine", q_mul(_rx(12), _rz(shake)))
+        add("head", q_mul(_rx(14), _ry(22)))
+        return 0.08, None
+    if feeling == "anger":                # fists down and back, leaning in, stomping
+        P.update(_arm_pair(18, 0, -68, -12, -8))
+        P["leftHand"], P["rightHand"] = _rx(-30), _rx(-30)
+        add("spine", _rx(8))
+        add("head", _rx(-6))
+        return 0.018 * max(0.0, math.sin(t * 9)), None
+    if feeling == "sadness":              # rubbing her eyes, head down, sobbing
+        P.update(_arm_pair(-56, -30, -50, -131, -10))
+        add("head", _rx(18 + math.sin(t * 5) * 2))
+        add("spine", _rx(6 + math.sin(t * 5) * 2))
+        add("leftShoulder", _rz(-5))
+        add("rightShoulder", _rz(5))
+        return 0.0, None
+    if feeling == "disgust":              # leaning away, one hand pushing you off
+        P.update({"rightUpperArm": q_mul(_rx(-75), _rz(40)), "rightLowerArm": _ry(10), "rightHand": _rz(-55),
+                  "leftUpperArm": q_mul(_rx(-25), _rz(-72)), "leftLowerArm": _ry(-95)})
+        add("spine", q_mul(_rx(-8), _ry(-18)))
+        add("head", q_mul(_ry(-32), _rz(-8)))
+        return 0.0, None
+    if feeling == "surprise":             # hands flying up, leaning back
+        P.update({"leftUpperArm": q_mul(_rx(-20), _rz(-42)), "leftLowerArm": _rz(108),
+                  "rightUpperArm": q_mul(_rx(-20), _rz(42)), "rightLowerArm": _rz(-108)})
+        add("spine", _rx(-7))
+        add("head", _rx(-9))
+        return 0.0, None
+    if feeling == "guilt":                # eyes down, fidgeting fingers, a little bow
+        P.update(gesture_pose("shy_hands", t))
+        add("head", q_mul(_rx(20), _rz(math.sin(t * 1.5) * 4)))
+        add("spine", _rx(9))
+        return 0.0, None
+    if feeling == "shame":                # hiding her face in her hands, turning away
+        P.update(_arm_pair(-64, -33, -45, -137, -12))
+        add("head", q_mul(_rx(15), _ry(16)))
+        add("spine", _ry(10))
+        for leg, sgn in (("left", 1), ("right", -1)):
+            add(f"{leg}UpperLeg", _rz(sgn * 5))
+        return 0.0, None
+    if feeling == "pride":                # hands on hips, chin up, chest out
+        body_pose("hands_on_hips", t, add, P)
+        add("head", _rx(-10))
+        add("chest", _rx(-6))
         return 0.0, None
     return 0.0, None
 
@@ -861,6 +963,30 @@ class VrmCharacter:
             if ctx.expr is not None and ctx.expr.gaze == "downcast":
                 add("head", _rx(8))
 
+        # hands: relaxed by default, fists when angry or scared, a grip when holding things, a V for "peace"
+        pose = ctx.pose
+        left = right = "relaxed"
+        if pose in ("feel_anger", "feel_fear", "groove_energetic") or self.gesture == "cheer" or ctx.angry > 0.5:
+            left = right = "fist"
+        elif pose in ("feel_surprise", "hands_up", "t_pose", "jumping_jacks", "feel_disgust") or state in (DRAG, FALL):
+            left = right = "open"
+        elif ctx.holding or pose.startswith(("mop_", "spray_", "groove_intense")) or pose in ("read", "tea"):
+            left = right = "grip"
+        elif pose in ("feel_shame", "feel_sadness", "feel_joy", "shy", "feel_guilt") or self.gesture == "shy_hands":
+            left = right = "soft"
+        elif pose.startswith("pet_"):
+            left = right = "open"
+        if pose == "peace":
+            right = "peace"
+        elif pose == "salute":
+            right = "open"
+        if state != SLEEP:
+            for side, shape in (("left", left), ("right", right)):
+                hand_shape(P, side, shape, t)
+        else:
+            for side in ("left", "right"):
+                hand_shape(P, side, "soft", t)
+
         # holding a hand: the arm reaches toward the cursor
         if self._tug_hand and self._W is not None:
             zone, pt = self._tug_hand
@@ -1402,7 +1528,8 @@ class VrmCharacter:
     def _overlays(self, p: QPainter, state: str, ctx: FrameContext) -> None:
         t = ctx.t
         hc = self._head_center()
-        blush = {"shy": 0.8, "flustered": 1.0, "happy": 0.35, "excited": 0.4, "playful": 0.3}.get(ctx.emotion, 0.0)
+        blush = {"shy": 0.8, "flustered": 1.0, "happy": 0.35, "excited": 0.4, "playful": 0.3, "shame": 1.0,
+                 "pride": 0.35, "guilt": 0.25}.get(ctx.emotion, 0.0)
         blush = max(blush, float(self.variant.get("blush", 0.0)))
         self._draw_accessories(p)
         if ctx.expr is not None:

@@ -44,6 +44,7 @@ EMOTION_MOOD = {
     "happy": "happy", "excited": "happy", "shy": "shy", "flustered": "flustered", "surprised": "flustered",
     "sleepy": "sleepy", "sad": "upset", "angry": "angry", "hurt": "upset", "playful": "playful",
     "thinking": "neutral", "neutral": "neutral", "struggling": "struggling", "pout": "upset", "squeezed": "flustered", "lonely": "upset",
+    "fear": "struggling", "disgust": "upset", "guilt": "upset", "shame": "shy", "pride": "playful",
 }
 
 # gaze -> (look offset x, y in -1..1, eyelid 0..1, extra)

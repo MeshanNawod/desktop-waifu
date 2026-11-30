@@ -153,6 +153,12 @@ LINES: dict[str, list[str]] = {
     "kick": ["Hya!", "Goooal!", "Kick~!"],
     "angry_kick": ["Hmph! *KICK*", "Take THAT, ball!", "Grrr! *kick*"],
     "bonk": ["Ow!! Don't throw things at me!", "Hey! That hit my head! Hmph!", "Itai! Why would you throw that?!"],
+    # her mind
+    "brain_tired": ["*yawn* My head feels so full today...", "So many memories today... I'm getting sleepy.",
+                    "Mmh... my thoughts are getting fuzzy. A nap would help me remember everything."],
+    "brain_full": ["My head is too full... I need a little nap to sort my memories. Good night~",
+                   "*yawn* I can't hold any more thoughts... napping now, okay?"],
+    "brain_nap": ["Okay! A quick nap to tidy up my memories~", "Mmh, sleepy time... I'll sort everything we did today."],
     # looking after you
     "break": ["You've been at it for a long time~ Let's take a little break? Stretch with me!",
               "Break time! Stand up, stretch your arms... and want to have tea with me?",

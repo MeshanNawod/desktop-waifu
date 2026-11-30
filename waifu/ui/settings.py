@@ -84,6 +84,7 @@ class SettingsDialog(QDialog):
 
         # local, downloadable model
         self.engine = QComboBox()
+        self.engine.addItem("Open-source model on this PC (Gemini only as a backup)", "local_first")
         self.engine.addItem("Gemini online, local model when Gemini is busy/offline", "auto")
         self.engine.addItem("Gemini online only", "gemini")
         self.engine.addItem("Local downloaded model only (offline, private)", "local")
@@ -104,7 +105,13 @@ class SettingsDialog(QDialog):
         row_l = QHBoxLayout()
         for b in (install, download, check):
             row_l.addWidget(b)
+        self.backend = QComboBox()
+        self.backend.addItem("Ollama (localhost:11434)", "ollama")
+        self.backend.addItem("LM Studio (localhost:1234)", "lmstudio")
+        self.backend.setCurrentIndex(max(0, self.backend.findData(cfg.local_backend)))
+        self.backend.currentIndexChanged.connect(lambda *_: QTimer.singleShot(50, self._check_local))
         f.addRow("AI engine", self.engine)
+        f.addRow("Local server", self.backend)
         f.addRow("Local model", self.local_model)
         f.addRow("", row_l)
         f.addRow("", self.local_status)
@@ -266,7 +273,8 @@ class SettingsDialog(QDialog):
     # ------------------------------------------------------------------ local model
     def _engine(self):
         from ..local_ai import OllamaEngine
-        return OllamaEngine(self.cfg.ollama_url, self.local_model.currentText().strip())
+        return OllamaEngine(self.cfg.ollama_url, self.local_model.currentText().strip(), self.backend.currentData(),
+                            self.cfg.lmstudio_url)
 
     def _check_local(self) -> None:
         from ..workers import run_async
@@ -389,6 +397,7 @@ class SettingsDialog(QDialog):
         c.model = self.model.currentText().strip() or "gemini-3.5-flash"
         c.temperature = self.temperature.value()
         c.ai_engine = self.engine.currentData()
+        c.local_backend = self.backend.currentData()
         c.local_model = self.local_model.currentText().strip() or "gemma3:4b"
         c.max_history_turns = self.history.value()
         c.tts_enabled = self.tts_enabled.isChecked()

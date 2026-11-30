@@ -15,6 +15,7 @@ listens to music with you and talks out loud. Her brain is Google Gemini, with a
 ## Contents
 
 - [Download](#download)
+- [Her mind](#her-mind-long-term-memory-sleep-and-dreams)
 - [Quick start (from source)](#quick-start-from-source)
 - [Characters](#characters)
 - [Touch and gestures](#touch-and-gestures)
@@ -200,6 +201,42 @@ When music plays (and she's allowed to hear it; privacy mode can still allow thi
   squints and peers at your work, offers to help, and invites you for tea after long sessions. It only reads the
   program's name (like `Code.exe`), never window titles or screenshots.
 
+## Her mind: long-term memory, sleep and dreams
+
+She remembers like a person, using a brain-inspired memory adapted from
+[**ltm_for_llms** by Sithij](#credits):
+
+- What happens (chats, touches, songs, her pets and garden, reminders) goes into **short-term memory**, grouped
+  into scenes.
+- When she **sleeps**, her brain consolidates the day into **long-term concepts** (people, pets, places, likes,
+  with her own feelings about them) linked by weighted **synapses**, merges duplicates and strengthens links.
+- When you talk, words in your message **recall** related memories with human-like fuzzy time
+  ("a couple of weeks ago"); older memories feel softer.
+- She sometimes **brings up an old memory** by herself, and tells you **the dream** she had after a nap.
+- A head full of new memories makes her **drowsy**; Right-click → 🩺 Care → 🧠 Her memory shows how full it is.
+
+## She learns what you like (reinforcement learning)
+
+Everything she does by herself (cute moves, activities, songs, starting a chat) is a choice. How you react in the
+next ~90 s is the reward: petting, chatting back and praise ("cute!", "again!") count as good; hitting, "stop",
+"annoying" or ignoring her count as bad. She chooses with **Thompson sampling** over what she has learned, per time
+of day and what you're doing, so she keeps trying new things but increasingly does what *you* enjoy, when you enjoy it,
+without repeating herself.
+
+## Every touch is a feeling
+
+Each body part reacts differently to **soft** touches (click, stroke, head pat, holding) and **hard** ones (smack,
+squeezing too long), with nine feelings: **joy, fear, anger, sadness, disgust, surprise, guilt, shame and pride**.
+Which one depends on where and how you touch, how fond she is of you, what just happened (she's proud after cleaning
+up, guilty after snapping at you), and how often you keep doing it. Each feeling has its own face, body pose, hand
+shape and little effect (a "!", sweat drops, tears, gloom lines, sparkles...).
+
+## Open-source brain on your PC
+
+Settings → AI → **"Open-source model on this PC"** makes a local model her main brain (Gemini only as a backup, never
+in local-only mode). Use [Ollama](https://ollama.com) (e.g. `gemma3:4b`, `qwen3:4b`) or [LM Studio](https://lmstudio.ai)
+with any model you like.
+
 ## Privacy
 
 Right-click → **🔒 Privacy**. **Privacy mode** is a master lock: she won't take screenshots, read window titles or
@@ -371,6 +408,12 @@ DesktopWaifu stands on the work of many people. Thank you all!
 | **Face detector** (`assets/models/haarcascade_frontalface_default.xml`) | Rainer Lienhart, Intel Corporation | [OpenCV](https://github.com/opencv/opencv) | Intel License Agreement for OpenCV (BSD-style) |
 | **App icon, pets, toys, plants, website art** | drawn for this project | this repo | same license as the project |
 
+### Code and ideas from other projects
+
+| Project | Owner | Used for | License |
+|---|---|---|---|
+| [**ltm_for_llms**](#her-mind-long-term-memory-sleep-and-dreams) (brain-inspired long/short-term memory with sleep consolidation) | **Sithij** | `waifu/ltm/`: memory storage, concept graph, fuzzy time perception and sleep consolidation (adapted to use her own brain) | shared with the project owner; no license file was included, all rights belong to Sithij |
+
 ### Services and voices
 
 - **Google Gemini** (`google-genai`), the cloud AI that powers her conversations.
@@ -401,6 +444,7 @@ Installer built with [PyInstaller](https://pyinstaller.org) (GPL-2.0 with the bo
 - Humming uses **TD-PSOLA** pitch shifting (Moulines & Charpentier, 1990) and a **Rosenberg** glottal pulse model
   (A. Rosenberg, 1971).
 - Hair and cloth springs follow the **VRM spring bone** design by the VRM Consortium.
+- Learning from your reactions uses **Thompson sampling** (W. R. Thompson, 1933) as a contextual bandit.
 
 If you made something used here and the credit is missing or wrong, please
 [open an issue](https://github.com/MeshanNawod/DesktopWaifu/issues) and it will be fixed right away.

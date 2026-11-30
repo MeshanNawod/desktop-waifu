@@ -78,6 +78,7 @@ class Material:
     uv_xf: np.ndarray = field(default_factory=lambda: np.eye(3))
     colorize: list | None = None   # [r, g, b, strength]: recolour the texture (e.g. pink hair)
     cloth: bool = False            # procedural cloth physics applies to this material
+    kind: int = 0                  # 0 other, 1 hair (anime "angel ring" highlight), 2 skin (warm subsurface glow)
 
 
 @dataclass
@@ -231,6 +232,8 @@ class VrmModel:
         hide_mat = set(self.options.get("hide_materials", []))
         hide_mesh = set(self.options.get("hide_meshes", []))
         mat_names = [m.get("name", "") for m in j.get("materials", [])]
+        hair_names = set(self.options.get("hair_materials", []))
+        skin_names = set(self.options.get("skin_materials", []))
         for mi, prims in self.mesh_prims.items():
             mesh_name = j["meshes"][mi].get("name", "")
             self.mesh_prims[mi] = [p for p in prims if mesh_name not in hide_mesh
@@ -239,6 +242,15 @@ class VrmModel:
             for i, mn in enumerate(mat_names):
                 if mn == name and i < len(self.materials):
                     self.materials[i].colorize = list(col)
+        for i, mn in enumerate(mat_names):
+            if i >= len(self.materials):
+                break
+            low = mn.lower()
+            if mn in hair_names or (not hair_names and "hair" in low and "band" not in low):
+                self.materials[i].kind = 1
+            elif mn in skin_names or (not skin_names and (any(k in low for k in ("skin", "face", "body_bake"))
+                                                          or low in ("body", "f00_mat_skin"))):
+                self.materials[i].kind = 2
         for name in self.options.get("cloth", {}).get("materials", []):
             for i, mn in enumerate(mat_names):
                 if mn == name and i < len(self.materials):

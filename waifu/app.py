@@ -23,6 +23,9 @@ from .poses import HELD as HELD_POSES, parse_command, pop_pose_tag
 from .singing import HUMS, VOICE_PRESETS, Singer
 from .tunes import TuneMemory, analyze_mood, extract_melody
 from .wellbeing import Wellbeing, describe as describe_time, parse_reminder
+from .mind import Mind
+from .feelings import Heart
+from .learning import Learner, describe as describe_actions
 from .config import APP_DIR
 from .database import Memory
 from .music import MusicListener, now_playing
@@ -113,6 +116,28 @@ class WaifuApp(QObject):
         self._song_mood = ""
         self._earworm_at = 0.0
         self.well = Wellbeing(self.cfg)
+        # her mind: long-term graph memory with sleep consolidation (waifu/ltm, from ltm_for_llms by Sithij)
+        self.mind = Mind(APP_DIR / "brain_memory.db", self.cfg.name, self.cfg.user_name)
+        self.mind.private = not self.cfg.can("memory")
+        self.mind.dreamt.connect(self._on_dream)
+        self.mind.slept.connect(lambda r: log.info("memory consolidated: %s", r.get("details") or r.get("message")))
+        self._pending_dream = ""
+        self._local_ok = False
+        self._last_fatigue_check = 0.0
+        # reinforcement learning: what she does by herself adapts to how you react
+        self.learner = Learner(APP_DIR / "learning.json")
+        self.heart = Heart()                 # how each touch feels: joy, fear, anger, sadness, disgust, surprise, guilt, shame, pride
+        self.brain.recall = lambda text: self.mind.recall(text) + self._learned_text()
+        self.character.choose_cute = lambda opts: self._choose([f"cute:{o}" for o in opts]).split(":", 1)[1]
+        self.brain.on_exchange = self._remember_exchange
+        if not self.memory.get("ltm_seeded") and not self.mind.private:
+            n = self.mind.seed_from_facts([f for _i, _c, f in self.memory.facts(80)])
+            self.memory.set("ltm_seeded", 1)
+            log.info("seeded %d facts into her long-term memory", n)
+        self._brain_timer = QTimer(self)
+        self._brain_timer.timeout.connect(self._probe_local_brain)
+        self._brain_timer.start(60_000)
+        QTimer.singleShot(3000, self._probe_local_brain)
         self._next_work_comment = 0.0
         self.memory.private = not self.cfg.can("memory")
         self.fg.enabled = self.cfg.can("titles")
@@ -183,6 +208,8 @@ class WaifuApp(QObject):
         self._apply_senses()
         c.show()
         self.play = Playground(c, self.cfg)
+        self.play.choose_activity = lambda names, w: self._choose([f"act:{n}" for n in names],
+                                                              {f"act:{k}": v for k, v in w.items()}).split(":", 1)[1]
         self.play.event.connect(self._on_play)
         self.play.menu_requested.connect(self._show_menu)
         QTimer.singleShot(1200, self.play.restore)
@@ -228,6 +255,7 @@ class WaifuApp(QObject):
         if self.emotion.state == SLEEPING:
             self.emotion.wake(gentle=True)
         self.emotion.chatted()
+        self.learner.react_to_text(text)
         self.emotion.apology(text)
         low = text.lower()
         m = REMEMBER_RE.match(text)
@@ -315,6 +343,7 @@ class WaifuApp(QObject):
 
     def _remind(self, r: dict) -> None:
         c = self.character
+        self.mind.note("care", f"I reminded {self.cfg.user_name or 'them'} to {r['text']}", 0.3)
         name = self.cfg.user_name or ""
         msg = f"⏰ {name + ', ' if name else ''}it's time to {r['text']}!"
         if self.emotion.state == SLEEPING:
@@ -376,12 +405,19 @@ class WaifuApp(QObject):
                 or c.ctx.angry > 0.3):
             self._next_song = time.monotonic() + 45
             return
-        if self.tunes.tunes and self.cfg.learn_tunes and random.random() < 0.55 and self._hum_learned():
+        opts = ["sing:hum", "sing:song"] + (["sing:tune"] if self.tunes.tunes and self.cfg.learn_tunes else [])
+        pick = self._choose(opts, {"sing:song": 2.0, "sing:tune": 1.5})
+        if pick == "sing:tune" and self._hum_learned():
             return
-        self.sing(random.choice(["hum", "song", "song"]))
+        self.sing("hum" if pick == "sing:hum" else "song")
 
     def _on_sick(self, what: str) -> None:
         self._last_quip = 0.0
+        if what == "puke":
+            self.learner.reward(-1.0)
+            self.heart.did_wrong(600)
+            self.mind.note("body", f"{self.cfg.user_name or 'They'} shook me so hard that I threw up on the taskbar. Gross.",
+                           -0.8, important=True)
         if what == "splash":
             self.play.add_mess(self.character._splash_x)
             return
@@ -490,8 +526,17 @@ class WaifuApp(QObject):
         group = ZONE_GROUP.get(zone, zone)
         was_asleep = self.emotion.state == SLEEPING
         r = self.emotion.touch(group, kind or "tap")
+        feel = self.heart.feel(group, kind or "tap", self.emotion.affection, self.emotion.state,
+                               facing_away=abs(self.character.ctx.user_yaw) > 110)
+        self.character.feel(feel.name, feel.intensity)
+        self.learner.reward({"pet": 1.0, "gentle": 0.5, "squeeze": 0.3, "rough": -1.0, "tug": -0.3}.get(kind, 0.0))
+        user = self.cfg.user_name or "they"
+        self.mind.note("touch", f"{user} {TOUCH_DESC.get((group, kind)) or TOUCH_DESC.get((group, 'any')) or 'touched my ' + group}"
+                       f" and I felt {feel.name}", feel.valence,
+                       important=kind == "rough" and time.monotonic() - getattr(self, "_last_hit_note", 0.0) > 60)
+        if kind == "rough":
+            self._last_hit_note = time.monotonic()
         self.character.set_mood(self.emotion.mood_label())
-        self.character.set_emotion(r.emotion, 5.0)
         if was_asleep:
             self.character.wake()
             self._quip("wake_rough" if kind == "rough" else "wake_gentle", r.emotion)
@@ -499,23 +544,32 @@ class WaifuApp(QObject):
         now = time.monotonic()
         desc = TOUCH_DESC.get((group, kind)) or TOUCH_DESC.get((group, "any")) or \
             TOUCH_DESC.get(("body", kind)) or f"touched your {group}"
-        use_ai = (self.cfg.ai_touch_reactions and self.cfg.effective_api_key() and not self.brain.busy
+        use_ai = (self.cfg.ai_touch_reactions and self._has_brain() and not self.brain.busy
                   and now - self._last_ai_touch > 30 and kind in ("pet", "rough", "squeeze"))
         if use_ai:
             self._last_ai_touch = self._last_quip = now
             user = self.cfg.user_name or "the user"
-            feel = ("painful, a hard press" if kind == "rough" else "loving and gentle" if kind == "pet"
-                    else "sudden, teasing and embarrassing" if group in ("skirt", "chest") else "nice")
-            self.brain.ask(f"(Touch: {user} {desc}. It felt {feel}. "
+            how = ("painful, a hard press" if kind == "rough" else "loving and gentle" if kind == "pet"
+                   else "sudden, teasing and embarrassing" if group in ("skirt", "chest") else "nice")
+            self.brain.ask(f"(Touch: {user} {desc}. It felt {how}, and it makes you feel {feel.name}. "
                            "React in one short line, with a cute voice.)", event=True)
             return
         if now - self._last_quip < (0.6 if kind in ("rough", "gentle", "tug", "move", "squeeze") else 1.5):
             return
         self._last_quip = now
-        self.say(line(r.line), r.emotion)
+        state_line = r.line in ("angry_reject", "forgive_angry", "forgive", "hurt_repeat", "sulk_comforted", "happy_burst")
+        self.say(line(r.line) if state_line else feel.text, None)
 
     def _on_play(self, what: str, kind: str) -> None:
         name = COMPANION_NAMES.get(kind, kind)
+        if what in ("pet_hurt", "plant_destroyed", "plant_removed", "bonk"):
+            self.learner.reward(-1.0)
+        elif what in ("pet_petted", "plant_loved", "gift"):
+            self.learner.reward(0.8)
+        if what not in ("pet_boop", "kick", "pet_nuzzle"):
+            self.mind.note("life", f"{what.replace('_', ' ')}: {name}",
+                           -0.8 if what in ("pet_hurt", "plant_destroyed", "plant_removed", "bonk") else 0.5,
+                           important=what in ("pet_hurt", "plant_destroyed", "plant_removed", "plant_bloom", "arrived"))
         self.attention.engaged()
         if what == "pet_hurt":
             key = self.emotion.angered(name)
@@ -546,6 +600,8 @@ class WaifuApp(QObject):
             self._last_quip = 0.0
             self._quip("gift_teddy" if kind == "teddy" else "gift_pet" if kind in PETS else "gift_ball", "happy")
             return
+        if what in ("clean_done", "plant_done", "plant_bloom", "her_pets", "pet_fetched", "read", "exercise"):
+            self.heart.accomplished()
         if what in ("clean_eww", "clean_spray", "clean_mop", "clean_done", "mess_poked"):
             self._last_quip = 0.0
             self._quip(what, {"clean_eww": "sad", "clean_done": "happy"}.get(what, "neutral"))
@@ -591,9 +647,13 @@ class WaifuApp(QObject):
             self.speaker.stop()
             c.go_to_sleep()
             self._start_wake_listening()
+            self.mind.sleep(self._sleep_llm)                 # sorting today's memories
         elif old == SLEEPING:
             self._stop_wake_listening()
             c.wake()
+            if self._pending_dream:
+                d, self._pending_dream = self._pending_dream, ""
+                QTimer.singleShot(2500, lambda: (setattr(self, "_last_quip", 0.0), self.say(d, "shy")))
         if new == HURT:
             c.set_sulk(True)
             c.set_emotion("hurt", 30)
@@ -731,7 +791,7 @@ class WaifuApp(QObject):
             return
         self._last_greet = now
         img = self.camera.snapshot_jpeg()
-        if self.cfg.webcam_greet and img and self.cfg.effective_api_key() and not self.brain.busy:
+        if self.cfg.webcam_greet and img and self._has_brain() and not self.brain.busy:
             self.brain.ask(f"(Webcam: {self.cfg.user_name or 'they'} just came back to the PC after "
                            f"{int(away // 60)} minutes away. Greet them warmly; you may mention something you notice.)",
                            image=img, image_kind="webcam", event=True)
@@ -784,6 +844,10 @@ class WaifuApp(QObject):
 
     def _on_song_mood(self, info: dict) -> None:
         mood = info.get("mood", "happy")
+        if mood != self._song_mood:
+            song = self._last_song or "a song"
+            self.mind.note("music", f"We listened to {song} together; it felt {mood} and I danced to it",
+                           {"sad": -0.2, "calm": 0.3}.get(mood, 0.6), tags=["music", "song", mood, "dance"])
         c = self.character
         c.bpm = info.get("bpm") or self.music.bpm
         first = not self._song_mood
@@ -797,7 +861,7 @@ class WaifuApp(QObject):
         if mood == "energetic" and hasattr(self, "play"):
             self.play.party_t = 10.0                         # the pets join in
         if not self.brain.busy and (not self.cfg.can("cloud") or not self.cfg.can("titles") or not first
-                                    or not self.cfg.effective_api_key()):
+                                    or not self._has_brain()):
             self._last_quip = 0.0
             self._quip(f"song_{mood}", None, chance=0.8)
 
@@ -833,7 +897,7 @@ class WaifuApp(QObject):
         self._last_song, self._last_song_t = title, now
         self.memory.event("music", f"We listened to {title or 'some music'} together.")
         user = self.cfg.user_name or "they"
-        if self.cfg.effective_api_key() and not self.brain.busy:
+        if self._has_brain() and not self.brain.busy:
             clip = self.music.clip_wav(8) if self.cfg.can("music_audio") and self.cfg.can("cloud") else None
             what = f"'{title}'" if title else "some music"
             hear = " A short clip of it is attached so you can hear it." if clip else ""
@@ -866,6 +930,8 @@ class WaifuApp(QObject):
                 self._comment_on_music(changed=True)
         if self._life_n % 30 == 0:
             self._maybe_initiate(idle)
+        if self._life_n % 60 == 0:
+            self._check_mental_fatigue(idle)
         if self._life_n % 5 == 0:
             self._care_tick(idle)
         self._maybe_learn_tune()
@@ -881,9 +947,86 @@ class WaifuApp(QObject):
         ignored = time.monotonic() - max(self.character.last_interaction, self.last_exchange)
         self.attention.tick(idle, ignored)
 
+    # ----------------------------------------------------------------- her mind
+    def _has_brain(self) -> bool:
+        """Any brain to think with: the open-source model on this PC, or Gemini."""
+        local_ok = self._local_ok and self.cfg.ai_engine in ("local", "local_first", "auto")
+        return local_ok or (bool(self.cfg.effective_api_key()) and self.cfg.can("cloud"))
+
+    def _probe_local_brain(self) -> None:
+        def probe():
+            self.brain._sync_local()
+            return self.brain.local.available()
+        run_async(probe, lambda ok: setattr(self, "_local_ok", bool(ok)), lambda m: setattr(self, "_local_ok", False))
+
+    # ----------------------------------------------------------------- learning from you (reinforcement)
+    def _activity_ctx(self) -> str:
+        c = self.character
+        act = "music" if self.music.playing else (c.watching or "") or "idle"
+        return Learner.context(act)
+
+    def _choose(self, options: list[str], weights: dict[str, float] | None = None) -> str:
+        """Pick what to do (Thompson sampling over what she learned you enjoy), and wait for your reaction."""
+        ctx = self._activity_ctx()
+        a = self.learner.choose(options, ctx, weights)
+        self.learner.did(a, ctx)
+        return a
+
+    def _learned_text(self) -> str:
+        likes, dislikes = self.learner.preferences()
+        if not likes and not dislikes:
+            return ""
+        user = self.cfg.user_name or "they"
+        out = "\nWhat you've learned from how " + user + " reacts to you:"
+        if likes:
+            out += f" they enjoy {describe_actions(likes)}."
+        if dislikes:
+            out += f" They don't seem to enjoy {describe_actions(dislikes)}, so do that less."
+        return out + "\n"
+
+    def _sleep_llm(self, system: str, user: str) -> str:
+        """Her brain, while she sleeps (background thread). Raises if no brain: then the heuristic sorts memories."""
+        return self.brain.complete(system, user, json_out=True, temperature=0.3)
+
+    def _remember_exchange(self, said: str, reply: str, event: bool) -> None:
+        from .gemini_brain import parse_emotion
+        text, emo = parse_emotion(reply)
+        text = re.sub(r"\[(pose|mood):\w+\]", "", text).strip()
+        val = {"happy": 0.6, "excited": 0.7, "shy": 0.4, "playful": 0.5, "sad": -0.5, "angry": -0.6, "hurt": -0.7,
+               "lonely": -0.4, "flustered": 0.2, "surprised": 0.1}.get(emo, 0.1)
+        user = self.cfg.user_name or "They"
+        if event:
+            ev = re.sub(r"^\((\w+):\s*", r"\1: ", said).rstrip(")")
+            self.mind.note("event", f"{ev[:220]} I said: {text[:200]}", val, opinion=text[:160])
+        else:
+            self.mind.note("chat", f"{user} said: {said[:300]} I answered: {text[:240]}", val, opinion=text[:160])
+
+    def _on_dream(self, dream: str) -> None:
+        if self.emotion.state == SLEEPING:
+            self._pending_dream = dream                     # tells you when she wakes up
+        elif not self.speaker.speaking and not self.brain.busy:
+            self._last_quip = 0.0
+            self.say(dream, "shy")
+
+    def _check_mental_fatigue(self, idle: float) -> None:
+        f = self.mind.fatigue()
+        urg = f.get("sleep_urgency", "alert")
+        if self.emotion.state not in (AWAKE, LISTENING) or self.chat.isVisible() or self.music.playing:
+            return
+        if urg == "exhausted_needs_sleep" and idle > 120:
+            self._quip("brain_full", "sleepy")
+            QTimer.singleShot(3000, self.emotion.sleep)
+        elif urg in ("tired", "exhausted_needs_sleep") and random.random() < 0.25:
+            self._quip("brain_tired", "sleepy", chance=0.7)
+
+    def nap_now(self) -> None:
+        self._last_quip = 0.0
+        self._quip("brain_nap", "sleepy")
+        QTimer.singleShot(2500, self.emotion.sleep)
+
     def _maybe_initiate(self, idle: float) -> None:
         mins = self.cfg.initiative_minutes
-        if mins <= 0 or not self.cfg.effective_api_key() or self.brain.busy:
+        if mins <= 0 or not self._has_brain() or self.brain.busy:
             return
         if self.emotion.state not in (AWAKE, HAPPY, LISTENING) or self.speaker.speaking or self.mic.recording:
             return
@@ -894,6 +1037,11 @@ class WaifuApp(QObject):
             return
         self.last_exchange = time.monotonic()
         user = self.cfg.user_name or "them"
+        mem = self.mind.reminisce() if self._choose(["talk:memory", "talk:initiative"]) == "talk:memory" else None
+        if mem:
+            self.brain.ask(f"(Initiative: a memory suddenly comes back to you: {mem['name']} ({mem['when']}): "
+                           f"{mem['story']} Bring it up with {user} naturally, in one or two sentences.)", event=True)
+            return
         self.brain.ask(f"(Initiative: you haven't talked with {user} for a while and they're at the PC. Start a "
                        "short conversation: ask them something you don't know about them yet, follow up on something "
                        "you remember, or share a thought. One or two sentences.)", event=True)
@@ -902,6 +1050,8 @@ class WaifuApp(QObject):
     def _apply_senses(self) -> None:
         can = self.cfg.can
         self.memory.private = not can("memory")
+        if hasattr(self, "mind"):
+            self.mind.private = not can("memory")
         self.fg.enabled = can("titles")
         if not self.fg.enabled:
             self.fg.title = ""
@@ -1075,6 +1225,12 @@ class WaifuApp(QObject):
             sub = care.addMenu(f"   {describe_time(r['at'])}: {r['text'][:40]}" + (" (daily)" if r.get("repeat") else ""))
             sub.addAction("✕ Delete", lambda rr=r: (self.cfg.reminders.remove(rr), self.cfg.save()))
         care.addSeparator()
+        st = self.mind.stats()
+        mm = care.addMenu(f"🧠 Her memory: {st['concepts']} memories, {st['associations']} links, "
+                          f"head {int(st['fatigue'] * 100)}% full")
+        mm.addAction("💤 Take a nap and sort your memories", self.nap_now)
+        mm.addAction(f"({st['pending']} new moments waiting to be remembered)").setEnabled(False)
+        care.addSeparator()
         care.addAction("☕ Tea break with her", self.tea_break)
         for label, attr in (("Remind me to take breaks, drink water, rest my eyes", "health_reminders"),
                             ("Watch me work (coding / heavy work) — program names only", "watch_work")):
@@ -1105,6 +1261,7 @@ class WaifuApp(QObject):
             priv.addAction(a)
         priv.addSeparator()
         priv.addAction("🧹 Forget everything about me", lambda: (self.brain.clear_memory(), self.tunes.forget(),
+                                                                 self.mind.forget_everything(), self.learner.forget(),
                        self.say("...Okay. Everything's forgotten. Nice to meet you~?", "shy", speak=False)))
         m.addSeparator()
         for label, attr in (("Voice replies", "tts_enabled"), ("Let her see me (webcam)", "webcam_enabled"),

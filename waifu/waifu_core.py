@@ -152,6 +152,9 @@ class CharacterWindow(QWidget):
         self._pose_left = 0.0
         self._jump_prep: tuple[float, float] | None = None
         self.watching = ""           # coding / working: she peers at your screen
+        self.feeling = ""            # joy / fear / anger / sadness / disgust / surprise / guilt / shame / pride
+        self._feel_left = 0.0
+        self._feel_intensity = 0.0
         self.singing = False
         self.music_on = False
         self._shake = 0.0            # how hard she's been shaken (decays)
@@ -303,7 +306,8 @@ class CharacterWindow(QWidget):
             return
         cute_chance = 0.28 if self.mood_label in ("happy", "playful") else 0.1
         if not (self.busy or self.talking or self.ctx.music) and random.random() < cute_chance:
-            self.do_cute(random.choice(CUTE_ACTIONS))
+            pick = getattr(self, "choose_cute", None)          # learned from how you react (learning.py)
+            self.do_cute(pick(CUTE_ACTIONS) if pick else random.choice(CUTE_ACTIONS))
             self.next_action = random.uniform(4, 8)
             return
         if self.busy or self.talking or self.ctx.music:
@@ -351,14 +355,24 @@ class CharacterWindow(QWidget):
         grooving = (self.music_on and not self.singing and self.ctx.groove and not self.user_pose
                     and not ctx.holding and self.state in (IDLE, REACT, PET) and ctx.angry < 0.3
                     and getattr(ctx, "sick", 0.0) < 0.3)
-        peering = (self.watching and not grooving and not self.user_pose and not ctx.holding
+        if self._feel_left > 0:
+            self._feel_left -= dt
+            showing = (self.state in (IDLE, REACT, PET) and not self.user_pose and not ctx.holding
+                       and not getattr(self, "in_activity", False))
+            if showing and (not ctx.pose or ctx.pose.startswith(("feel_", "groove_", "peer_"))):
+                ctx.pose = f"feel_{self.feeling}"
+            if self._feel_left <= 0 and ctx.pose.startswith("feel_"):
+                ctx.pose = ""
+        elif ctx.pose.startswith("feel_"):
+            ctx.pose = ""
+        peering = (self._feel_left <= 0 and self.watching and not grooving and not self.user_pose and not ctx.holding
                    and self.state in (IDLE, REACT, PET) and ctx.angry < 0.3 and not getattr(self, "in_activity", False))
         if peering and (not ctx.pose or ctx.pose.startswith("peer_")):
             scr = QGuiApplication.screenAt(self.global_rect().center()) or QGuiApplication.primaryScreen()
             ctx.pose = "peer_l" if scr.availableGeometry().center().x() > self.px + self.width() / 2 else "peer_r"
         elif ctx.pose.startswith("peer_") and not peering:
             ctx.pose = ""
-        if grooving and (not ctx.pose or ctx.pose.startswith("groove_") or ctx.pose.startswith("peer_")):
+        if grooving and self._feel_left <= 0 and (not ctx.pose or ctx.pose.startswith("groove_") or ctx.pose.startswith("peer_")):
             ctx.pose = f"groove_{self.ctx.groove}"
         elif ctx.pose.startswith("groove_") and not grooving:
             ctx.pose = ""
@@ -492,6 +506,8 @@ class CharacterWindow(QWidget):
         p.drawImage(0, 0, self._frame)
         if self.ctx.holding:
             self._paint_held(p)
+        if self._feel_left > 0 and self.feeling:
+            self._paint_feeling(p)
         if getattr(self.ctx, "sick", 0.0) > 0.05 or self._puke_t > 0:
             self._paint_sick(p)
         if self.state == KNOCK and 0.25 < self.ctx.state_t < KNOCK_UP:
@@ -635,6 +651,79 @@ class CharacterWindow(QWidget):
             return float(self.sprites.feet_y()) if hasattr(self.sprites, "feet_y") else self.height() - 3.0
         except Exception:
             return self.height() - 3.0
+
+    def feel(self, name: str, intensity: float = 0.6) -> None:
+        """Show a feeling with face, body and a little effect for a few seconds."""
+        from .feelings import FACE
+        self.feeling = name
+        self._feel_intensity = intensity
+        self._feel_left = 2.4 + 1.6 * intensity
+        self.set_emotion(FACE.get(name, "neutral"), self._feel_left + 0.5)
+        if self.state == WALK:                           # she stops to react
+            self._set_state(IDLE, duration=self._feel_left + 0.5)
+
+    def _paint_feeling(self, p: QPainter) -> None:
+        name, k = self.feeling, min(1.0, self._feel_left / 1.0)
+        hr = self._head_rect_local()
+        cx, cy, hw, hh, t = hr.center().x(), hr.center().y(), hr.width(), hr.height(), self.ctx.t
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if name == "surprise":
+            jump = max(0.0, 1.0 - (2.4 + 1.6 * self._feel_intensity - self._feel_left) * 3) * 6
+            p.setPen(QPen(QColor(200, 140, 0, int(255 * k)), 3.2))
+            x, y = cx + hw * 0.55, cy - hh * 0.55 - jump
+            p.drawLine(QPointF(x, y - 13), QPointF(x, y))
+            p.drawPoint(QPointF(x, y + 6))
+        elif name == "fear":
+            for i, sx in enumerate((1, -1)):
+                ph = (t * 1.8 + i * 0.5) % 1.0
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QColor(140, 200, 255, int(220 * k * (1 - ph))))
+                p.drawEllipse(QPointF(cx + sx * hw * 0.48, cy - hh * 0.1 + ph * 12), 2.4, 3.4)
+            p.setPen(QPen(QColor(90, 90, 140, int(150 * k)), 1.4))
+            for i in range(3):                          # trembling lines
+                x = cx - hw * 0.65 + (i % 2) * 3
+                p.drawLine(QPointF(x, cy - 8 + i * 8), QPointF(x - 6, cy - 6 + i * 8))
+                p.drawLine(QPointF(cx + hw * 0.65 - (i % 2) * 3, cy - 8 + i * 8), QPointF(cx + hw * 0.65 + 6, cy - 6 + i * 8))
+        elif name == "sadness":
+            for sx in (1, -1):
+                slide = (t * 0.8 + (0.5 if sx < 0 else 0)) % 1.0
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QColor(140, 200, 255, int(230 * k * (1 - slide))))
+                p.drawEllipse(QPointF(cx + sx * hw * 0.16, cy + hh * 0.12 + slide * 16), 2.0, 2.8)
+        elif name == "disgust":
+            p.setPen(QPen(QColor(120, 170, 80, int(200 * k)), 1.6))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            for i in range(3):
+                path = QPainterPath()
+                x0 = cx - hw * 0.25 + i * hw * 0.25
+                path.moveTo(x0, cy - hh * 0.5)
+                for j in range(1, 6):
+                    path.lineTo(x0 + math.sin(j * 1.7 + t * 6) * 3, cy - hh * 0.5 - j * 3.5)
+                p.drawPath(path)
+        elif name == "guilt":
+            p.setPen(QPen(QColor(80, 90, 150, int(160 * k)), 1.6))
+            for i in range(5):                          # gloomy lines over her head
+                x = cx - hw * 0.3 + i * hw * 0.15
+                p.drawLine(QPointF(x, cy - hh * 0.48), QPointF(x, cy - hh * 0.2))
+        elif name == "shame":
+            from .sprites import draw_steam
+            draw_steam(p, cx, cy - hh * 0.45, t, 0.9)
+        elif name == "pride":
+            p.setPen(QPen(QColor(255, 215, 90, int(255 * k)), 1.6))
+            for i in range(4):
+                a = t * 2 + i * math.tau / 4
+                x, y = cx + math.cos(a) * hw * 0.62, cy - hh * 0.15 + math.sin(a) * hh * 0.35
+                s = 3.5 + math.sin(t * 6 + i) * 1.2
+                p.drawLine(QPointF(x - s, y), QPointF(x + s, y))
+                p.drawLine(QPointF(x, y - s), QPointF(x, y + s))
+        elif name == "joy":
+            from .companions import _heart
+            for i in range(2):
+                ph = (t * 0.9 + i / 2) % 1.0
+                col = QColor("#ff5c8a")
+                col.setAlphaF(k * (1 - ph))
+                _heart(p, cx + (i - 0.5) * hw * 0.8, cy - hh * 0.45 - ph * 18, 9, col)
 
     def set_singing(self, on: bool) -> None:
         self.singing = on

@@ -1960,7 +1960,15 @@ class Playground(QObject):
             return
         opts = self._act_options()
         if opts:
-            self.start_activity(*random.choice(opts))
+            chooser = getattr(self, "choose_activity", None)    # learned from how you react (learning.py)
+            if chooser:
+                counts: dict[str, float] = {}
+                for name, _t in opts:
+                    counts[name] = counts.get(name, 0) + 1
+                name = chooser(list(counts), counts)
+                self.start_activity(*random.choice([o for o in opts if o[0] == name]))
+            else:
+                self.start_activity(*random.choice(opts))
 
     def _begin(self, a: dict) -> None:
         c, name, t = self.c, a["name"], a["t"]

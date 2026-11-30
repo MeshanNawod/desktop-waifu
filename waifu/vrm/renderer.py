@@ -170,6 +170,7 @@ uniform mat3 uUVXf;
 uniform float uRealism;
 uniform vec4 uColorize;
 uniform float uColorLift;
+uniform int uMatKind;           // 1 hair, 2 skin
 out vec4 frag;
 vec3 recolor(vec3 c) {
     if (uColorize.a <= 0.0) return c;
@@ -212,6 +213,25 @@ void main() {
             float spec = pow(max(dot(n, hv), 0.0), 40.0) * 0.16;
             col = mix(col, soft, 0.65 * uRealism) + base.rgb * rim * 0.3 * uRealism + vec3(spec) * uRealism;
         }
+        vec3 vn = n;                              // camera looks straight down -Z: world normal = view normal
+        if (uMatKind == 1) {
+            // anime "angel ring": a glossy band across the hair that follows her head
+            float band = exp(-pow((vn.y - 0.48) / 0.085, 2.0)) * smoothstep(0.15, 0.6, vn.z + 0.4);
+            float strands = 0.5 + 0.5 * sin(uv.x * 260.0 + vn.x * 9.0);
+            float lit = clamp(dot(n, uLightDir) * 0.5 + 0.65, 0.0, 1.0);
+            col += (base.rgb * 0.6 + vec3(0.32)) * band * (0.35 + 0.65 * strands) * lit * 0.95;
+        } else if (uMatKind == 2) {
+            // skin: light glows warmly through the shadowed side (cheap subsurface scattering)
+            float sss = (1.0 - shading) * 0.55;
+            col = mix(col, col * vec3(1.12, 0.9, 0.88) + vec3(0.035, 0.0, 0.0), sss);
+        }
+        // a soft, slightly pink rim light along her silhouette (only where she isn't in deep shadow)
+        float rimv = pow(1.0 - clamp(abs(vn.z), 0.0, 1.0), 2.6) * smoothstep(-0.3, 0.6, dot(n, uLightDir));
+        col += vec3(1.0, 0.86, 0.95) * rimv * 0.16;
+        // gentle grading: a little more contrast and vividness
+        float l = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(vec3(l), col, 1.08);
+        col = clamp((col - 0.5) * 1.04 + 0.5, 0.0, 1.0);
     }
     vec3 em = uEmissive * (uHasEmTex == 1 ? texture(uEmTex, uv).rgb : vec3(1.0));
     col = clamp(col + em, 0.0, 1.0);
@@ -483,6 +503,7 @@ class VrmRenderer:
             gl.glUniform4f(self.loc("uColorize"), *[float(v) for v in cz[:4]])
             gl.glUniform1f(self.loc("uColorLift"), float(cz[4]) if len(cz) > 4 else 0.6)
             gl.glUniform1i(self.loc("uClothMat"), 1 if mat.cloth else 0)
+            gl.glUniform1i(self.loc("uMatKind"), int(getattr(mat, "kind", 0)))
             gl.glUniformMatrix3fv(self.loc("uUVXf"), 1, gl.GL_TRUE, mat.uv_xf.astype(np.float32))
             gl.glDepthMask(gl.GL_TRUE if mat.zwrite else gl.GL_FALSE)
             gl.glBindVertexArray(g.vao)

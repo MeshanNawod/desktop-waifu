@@ -20,3 +20,6 @@ edge-tts>=7.0         # free neural TTS voices (needs internet)
 sounddevice>=0.4.6    # microphone capture (PortAudio wheels bundled on Windows)
 numpy>=1.26
 pyttsx3>=2.90         # offline fallback TTS (Windows SAPI5)
+
+# --- Long-term memory (waifu/ltm) ---
+pydantic>=2.5         # data models for the memory graph

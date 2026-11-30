@@ -26,7 +26,8 @@ DEFAULT_SYSTEM = (
 )
 
 EMOTIONS = ["neutral", "happy", "excited", "shy", "flustered", "playful", "sad", "angry", "surprised",
-            "thinking", "sleepy", "hurt", "struggling", "pout", "squeezed", "lonely"]
+            "thinking", "sleepy", "hurt", "struggling", "pout", "squeezed", "lonely",
+            "fear", "disgust", "guilt", "shame", "pride"]
 
 
 @dataclass
@@ -41,9 +42,11 @@ class Config:
     api_key: str = ""                      # GEMINI_API_KEY env var takes precedence
     model: str = "gemini-3.5-flash"
     temperature: float = 0.9
-    ai_engine: str = "auto"                # gemini | local | auto (Gemini, falls back to local model)
-    local_model: str = "gemma3:4b"         # Ollama model name
+    ai_engine: str = "local_first"         # local_first (open model, Gemini backup) | local | auto | gemini
+    local_model: str = "gemma3:4b"         # model name (Ollama tag, or the LM Studio model id; empty = loaded one)
     ollama_url: str = "http://localhost:11434"
+    local_backend: str = "ollama"          # ollama | lmstudio
+    lmstudio_url: str = "http://localhost:1234/v1"
     max_history_turns: int = 20
 
     # Voice

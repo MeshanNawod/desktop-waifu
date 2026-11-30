@@ -70,8 +70,10 @@ class Brain(QObject):
         self.history: list = []
         self._load_history()
         from .local_ai import OllamaEngine
-        self.local = OllamaEngine(cfg.ollama_url, cfg.local_model)
-        if cfg.ai_engine in ("local", "auto"):
+        self.local = OllamaEngine(cfg.ollama_url, cfg.local_model, cfg.local_backend, cfg.lmstudio_url)
+        self.recall: Callable[[str], str] | None = None              # long-term memories that come to mind
+        self.on_exchange: Callable[[str, str, bool], None] | None = None   # (what was said, her reply, was an event)
+        if cfg.ai_engine in ("local", "auto", "local_first"):
             try:
                 self.local.start_server()
             except Exception:  # noqa: BLE001
@@ -109,12 +111,23 @@ class Brain(QObject):
         """Route a request to the configured engine.
 
         gemini: Gemini only (with retries + model fallback)
-        local:  the downloaded Ollama model only
+        local:  the open-source model on this PC only
+        local_first: the open-source model is her brain; Gemini only if no local model is running
         auto:   Gemini first; if it's overloaded / offline / out of quota, the local model answers
         """
         engine = "local" if self.cfg.local_only else self.cfg.ai_engine     # privacy: nothing to the cloud
         if engine == "local" and local is not None:
             return _Text(self._local_chat(local))
+        if engine == "local_first" and local is not None:
+            self._sync_local()
+            if self.local.available():
+                try:
+                    return _Text(self._local_chat(local))
+                except Exception as e:  # noqa: BLE001
+                    log.warning("Local model failed (%s); asking Gemini", str(e)[:80])
+            if not self.cfg.effective_api_key():
+                raise RuntimeError("My local brain isn't running. Start Ollama or LM Studio (Settings → AI), "
+                                   "or add a Gemini key as a backup.")
         try:
             if engine == "local":
                 raise RuntimeError("This feature needs Gemini (the local model can't do it).")
@@ -125,8 +138,22 @@ class Brain(QObject):
                 return _Text(self._local_chat(local))
             raise RuntimeError(_friendly(e)) from e
 
-    def _local_chat(self, p: dict) -> str:
+    def _sync_local(self) -> None:
         self.local.url, self.local.model = self.cfg.ollama_url, self.cfg.local_model
+        self.local.backend, self.local.lms_url = self.cfg.local_backend, self.cfg.lmstudio_url.rstrip("/")
+
+    def complete(self, system: str, user: str, json_out: bool = False, temperature: float = 0.4) -> str:
+        """A plain one-off request to her brain (blocking: call from a worker thread). Used by sleep / dreams."""
+        from google.genai import types
+        kw = {"temperature": temperature, "system_instruction": system}
+        if json_out:
+            kw["response_mime_type"] = "application/json"
+        resp = self._generate(user, types.GenerateContentConfig(**kw),
+                              {"system": system, "text": user, "temperature": temperature, "json": json_out})
+        return resp.text or ""
+
+    def _local_chat(self, p: dict) -> str:
+        self._sync_local()
         return self.local.chat(p.get("system", ""), p.get("history", []), p["text"], p.get("images"),
                                p.get("temperature", self.cfg.temperature), p.get("json", False))
 
@@ -168,11 +195,12 @@ class Brain(QObject):
                 log.warning("Model %s failed (%s); trying %s", model, msg[:60], nxt)
                 model = nxt
 
-    def _gen_config(self, temperature: float | None = None, system: bool = True, json_out: bool = False):
+    def _gen_config(self, temperature: float | None = None, system: bool = True, json_out: bool = False,
+                    recalled: str = ""):
         from google.genai import types
         kw = {"temperature": self.cfg.temperature if temperature is None else temperature}
         if system:
-            kw["system_instruction"] = self.system_prompt()
+            kw["system_instruction"] = self.system_prompt(recalled)
         if json_out:
             kw["response_mime_type"] = "application/json"
         if "flash" in self.cfg.model and "2.5" in self.cfg.model:
@@ -183,7 +211,7 @@ class Brain(QObject):
         self.busy = b
         self.busy_changed.emit(b)
 
-    def system_prompt(self) -> str:
+    def system_prompt(self, recalled: str = "") -> str:
         c = self.cfg
         user = c.user_name.strip() or "the user"
         now = datetime.now().strftime("%A %d %B, %H:%M")
@@ -207,7 +235,7 @@ Let these colour your tone. If you were hurt recently you may sulk a little, but
 Your memories of {user}:
 {self.memory.summary()}
 Use memories naturally when relevant; never recite the list.
-
+{recalled}
 Messages in parentheses like (Touch: ...), (Webcam: ...), (Music: ...), (Initiative: ...) are events, not things {user} said. React to them in character.
 
 Output rules (always follow):
@@ -246,8 +274,14 @@ Output rules (always follow):
         remembered = prompt if image is None else f"{prompt} [{tag}]"
         if audio is not None:
             remembered += " [audio clip]"
-        gconf = self._gen_config()
-        local = {"system": self.system_prompt(), "history": self._history_text(),
+        recalled = ""
+        if self.recall is not None and not auto:
+            try:
+                recalled = self.recall(text)                 # associative recall from long-term memory
+            except Exception as e:  # noqa: BLE001
+                log.info("recall failed: %s", e)
+        gconf = self._gen_config(recalled=recalled)
+        local = {"system": self.system_prompt(recalled), "history": self._history_text(),
                  "text": prompt + (" (An audio clip was attached but you can't hear it right now.)" if audio else ""),
                  "images": [image] if image is not None else None}
 
@@ -271,6 +305,11 @@ Output rules (always follow):
             if not event and not auto:
                 self.memory.add_message("user", remembered)
             self.memory.add_message("model", raw)
+            if self.on_exchange is not None:
+                try:
+                    self.on_exchange(remembered, raw, event or auto)
+                except Exception as e:  # noqa: BLE001
+                    log.info("memory note failed: %s", e)
             if not event and not auto and not self.memory.private:
                 self._since_extract += 1
                 if self._since_extract >= EXTRACT_EVERY:
