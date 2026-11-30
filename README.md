@@ -146,6 +146,8 @@ Some headpats (or saying **sorry**) calm her down. Keep hitting her and she brea
 
 ## Pets and toys
 
+The pets are **animated 3D animals** (a chubby tabby cat, a Shiba Inu puppy and a bunny, CC0 models by [Quaternius](https://quaternius.com)): they walk, run, eat, jump, dance and react, rendered with the same toon shading as her.
+
 Right-click → **🐾 Pets & toys** to bring out **Mochi the kitten, Kuri the puppy, Usa the bunny**, a **bouncy ball**,
 a **teddy bear** and a **yarn ball**. Each one lives on your desktop with real physics.
 
@@ -423,6 +425,7 @@ DesktopWaifu stands on the work of many people. Thank you all!
 | **Futuristic Girl** (`assets/models/FuturisticGirl/`: FBX model and textures) | **FERUL** | [CGTrader item 7216568](https://www.cgtrader.com/items/7216568) | Used under the license of the CGTrader listing. All rights belong to FERUL. |
 | **Seed-san** (`assets/models/Seed-san.vrm`, also the base of *Seed-chan*) | **VirtualCast, Inc.** | [VRM Consortium sample models](https://vrm.dev/en/) | [VRM Public License 1.0](https://vrm.dev/licenses/1.0/) (credit required; modification and redistribution allowed) |
 | **Seed-chan** (`assets/models/Seed-chan.variant.json`) | recolour and cute variant of Seed-san made for this project | this repo | follows Seed-san's VRM Public License 1.0 |
+| **3D pets** (`assets/pets/`): Cat, Shiba Inu, Bunny (animated) | **Quaternius** | [poly.pizza: Cat](https://poly.pizza/m/2f54vbV0In), [Shiba Inu](https://poly.pizza/m/y4wdQpg767), [Bunny](https://poly.pizza/m/irZjWFARyl) | **CC0 1.0** (public domain), thank you Quaternius! |
 | **Scarf girl picture** (`assets/characters/scarf_girl/`) | third-party picture provided by the repo owner | | used with permission |
 | **Face detector** (`assets/models/haarcascade_frontalface_default.xml`) | Rainer Lienhart, Intel Corporation | [OpenCV](https://github.com/opencv/opencv) | Intel License Agreement for OpenCV (BSD-style) |
 | **App icon, pets, toys, plants, website art** | drawn for this project | this repo | same license as the project |

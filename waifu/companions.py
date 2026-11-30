@@ -468,6 +468,11 @@ def draw_thing(p: QPainter, kind: str, cx: float, cy: float, s: float) -> None:
         draw_tea(p, cx + s * 0.1, cy - s * 0.05, s * 0.45)
     elif kind == "treat":
         draw_treat(p, cx, cy, s * 0.25)
+    elif kind in SPECIES and PET_IMAGES.get(kind) is not None:
+        img = PET_IMAGES[kind]
+        w = s * 1.5
+        h = w * img.height() / max(1, img.width())
+        p.drawImage(QRectF(cx - w / 2, cy - h * 0.55, w, h), img)
     elif kind in SPECIES:
         draw_pet(p, kind, cx - s * 0.05, cy + s * 0.5, s, 1.0, eyes="happy", pose="held",
                  tail=time.monotonic() * 3)
@@ -745,10 +750,23 @@ class Toy(Thing):
         p.restore()
 
 
+PET_IMAGES: dict[str, object] = {}     # latest 3D frame of each pet (so she can hold the real thing)
+
+
 class Pet(Thing):
     def __init__(self, play, kind, scale):
-        self.size = 54 * scale
-        super().__init__(play, kind, int(self.size * 1.55), int(self.size * 1.45) + 18)
+        self.size = 64 * scale
+        super().__init__(play, kind, int(self.size * 1.7), int(self.size * 1.45) + 18)
+        self.p3d = None
+        self._react = ("", 0.0)               # a short one-off animation (hurt / eat / happy) and how long
+        self._last_draw = time.monotonic()
+        try:                                  # a real animated 3D animal (CC0 models by Quaternius)
+            from .pet3d import Pet3D
+            dpr = self.devicePixelRatioF() or 1.0
+            self.p3d = Pet3D(kind, self.width(), self.height() - 18, dpr)
+        except Exception as e:  # noqa: BLE001
+            import logging
+            logging.getLogger(__name__).info("3D pet unavailable (%s); using the drawn one", e)
         self.radius = self.size * 0.35
         self.bounce = 0.2
         self.facing = random.choice((-1.0, 1.0))
@@ -800,6 +818,7 @@ class Pet(Thing):
         self.hurt()
 
     def hurt(self) -> None:
+        self._react = ("hurt", 0.9)
         self.say({"cat": "HSSS!", "puppy": "Yelp!", "bunny": "Eek!"}[self.kind], 2.0)
         self.fear = 6.0
         self.mode, self.mode_t = "flee", 3.0
@@ -929,13 +948,60 @@ class Pet(Thing):
                 else:
                     self.target_x = me + random.uniform(-220, 220)
                     self.mode, self.mode_t = "walk", 6.0
+        self._speed = speed
         if speed:
             left, right, _ = self.floor()
             self.px = max(left, min(right, self.px + self.facing * speed * dt))
             self.walk_ph += dt * speed / 9.0
         self._moving = bool(speed)
 
+    def _action3d(self) -> tuple[str, float]:
+        """Which animation to play right now, and how fast."""
+        name, left = self._react
+        if left > 0:
+            return name, 1.0
+        if self.dragging or self._pressed or not self.grounded:
+            return "held", 1.0
+        if self.mode == "sleep":
+            return "sleep", 0.6
+        if self.play.party_t > 0:
+            return "dance", 1.0
+        if getattr(self, "_moving", False):
+            spd = getattr(self, "_speed", 90.0)
+            return ("run" if spd > 150 else "walk"), max(0.6, min(2.0, spd / (160.0 if spd > 150 else 75.0)))
+        if self.mode == "happy" or self.hearts > 1.5:
+            return "happy", 1.0
+        return ("idle_alt" if self.mode == "sit" else "idle"), 1.0
+
     def draw(self, p: QPainter) -> None:
+        if self.p3d is not None:
+            now = time.monotonic()
+            dt = max(0.0, min(0.1, now - self._last_draw))
+            self._last_draw = now
+            name, left = self._react
+            if left > 0:
+                self._react = (name, left - dt)
+            action, speed = self._action3d()
+            self.p3d.play(action)
+            sq = self.squish
+            img = self.p3d.render(dt, self.facing, speed)
+            PET_IMAGES[self.kind] = img
+            w, h = self.width(), self.height()
+            p.save()
+            p.translate(w / 2, h)
+            p.scale(1 + sq * 0.15, 1 - sq * 0.15)
+            p.translate(-w / 2, -h)
+            p.drawImage(QRectF(0, 18, w, h - 18), img)
+            p.restore()
+            if self.mode == "sleep":
+                p.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
+                for i in range(2):
+                    ph = (self.t * 0.4 + i / 2) % 1.0
+                    col = QColor("#7b8cff")
+                    col.setAlphaF(1 - ph)
+                    p.setPen(col)
+                    p.drawText(QPointF(w * 0.62 + ph * 8 * self.facing, h * 0.45 - ph * 18), "z")
+            return
         s = self.size
         w, h = self.width(), self.height()
         pose = {"sit": "sit", "sleep": "sleep", "held": "held"}.get(self.mode, "stand")
@@ -2143,5 +2209,6 @@ class Playground(QObject):
         self.remove("treat")
         pet.hearts = 3.0
         pet.mode, pet.mode_t = "happy", 3.0
+        pet._react = ("eat", 2.2)
         pet.say("nom nom~ ♡", 2.0)
         self.event.emit("pet_ate", pet.kind)

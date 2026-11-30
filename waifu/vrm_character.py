@@ -25,7 +25,7 @@ from .vrm.springs import SpringSystem
 
 log = logging.getLogger(__name__)
 
-TOP_M, BOT_M, WIDTH_M = 0.14, 0.30, 0.72   # margins / width as fractions of model height
+TOP_M, BOT_M, WIDTH_M = 0.32, 0.30, 1.10   # margins / width as fractions of model height (room for raised / spread arms)
 EMOTION_EXPR = {
     "happy": {"happy": 1.0}, "excited": {"happy": 1.0, "aa": 0.25}, "shy": {"relaxed": 0.6, "happy": 0.35},
     "sad": {"sad": 1.0}, "angry": {"angry": 1.0}, "surprised": {"surprised": 1.0},

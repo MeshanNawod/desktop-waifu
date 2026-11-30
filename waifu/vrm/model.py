@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import math
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
 
@@ -37,9 +38,10 @@ class Node:
     skin: int | None
     t: np.ndarray = None
     r: np.ndarray = None
+    s: np.ndarray = None           # animated scale (plain glTF clips); None = rest scale
 
     def local(self) -> np.ndarray:
-        return trs(self.t, self.r, self.rest_s)
+        return trs(self.t, self.r, self.rest_s if self.s is None else self.s)
 
 
 @dataclass
@@ -142,6 +144,11 @@ class VrmModel:
             self.version = 1
         elif "VRM" in ext:
             self.version = 0
+        elif (overrides or {}).get("plain"):
+            # a plain glTF (e.g. an animated animal): no humanoid / expressions / spring bones
+            self.version = 1
+            ext = dict(ext)
+            ext["VRMC_vrm"] = {"meta": {"name": Path(str(path)).stem}}
         else:
             raise ValueError("Not a VRM file (no VRM / VRMC_vrm extension)")
         self.title = self._title(ext)

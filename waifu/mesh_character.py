@@ -25,7 +25,7 @@ from .vrm.renderer import VrmRenderer
 
 log = logging.getLogger(__name__)
 
-TOP_M, BOT_M, WIDTH_M = 0.12, 0.04, 0.62
+TOP_M, BOT_M, WIDTH_M = 0.26, 0.04, 0.95
 NECK = 0.845          # fraction of body height where the head starts (adult proportions)
 
 
