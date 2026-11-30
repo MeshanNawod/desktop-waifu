@@ -154,8 +154,9 @@ class Brain(QObject):
 
     def _local_chat(self, p: dict) -> str:
         self._sync_local()
-        return self.local.chat(p.get("system", ""), p.get("history", []), p["text"], p.get("images"),
+        out = self.local.chat(p.get("system", ""), p.get("history", []), p["text"], p.get("images"),
                                p.get("temperature", self.cfg.temperature), p.get("json", False))
+        return re.sub(r"<think>[\s\S]*?</think>", "", out).strip()     # reasoning models think out loud first
 
     def _gemini(self, contents, gconf):
         """generate_content with retries (503 overload) and fallbacks: follows Google's 'model retired,
