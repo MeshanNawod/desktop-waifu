@@ -219,6 +219,12 @@ LINES: dict[str, list[str]] = {
     "pose_ok": ["Okay~!", "Like this?", "Hehe, how's this?", "Sure thing!", "Tada~!"],
     "pose_angry": ["Hmph. Why should I? ...Fine.", "...Only because you asked."],
     "pose_cant": ["Hang on, I can't right now!", "Wait, let me get down first!"],
+    "pose_ayubowan": ["Ayubowan~! May you live long!", "Ayubowan! Welcome, welcome~", "Ayubowan, hehe~"],
+    "pose_facepalm": ["Aney... seriously?", "Ugh, aney~", "Why are you like this, machan..."],
+    "pose_shrug": ["Who knows~?", "Hmm, I don't know either~", "Eh, whatever~"],
+    "pose_clap": ["Yay~! Hari hari!", "Clap clap clap~!", "Well done!"],
+    "pose_flex": ["Look how strong I am!", "Hmph, feel these muscles!", "Strong like a Sri Lankan elephant~!"],
+    "pose_yawn": ["Haaah~ so sleepy...", "*yawn* ...I need some tea.", "Mmm, nap time soon?"],
 }
 
 

@@ -389,7 +389,7 @@ class SettingsDialog(QDialog):
         self.test_voice.emit()
 
     def _write(self, c: Config) -> None:
-        c.name = self.name.text().strip() or "Hana"
+        c.name = self.name.text().strip() or "Doni"
         c.user_name = self.user_name.text().strip()
         c.personality = self.personality.toPlainText().strip()
         c.system_instructions = self.system.toPlainText().strip()

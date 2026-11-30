@@ -481,7 +481,9 @@ class WaifuApp(QObject):
             c.do_cute(name)
         if not quiet:
             self._last_quip = 0.0
-            key = "pose_angry" if angry else {"stand": "stand_up", "sit": "sit_down"}.get(name, "pose_ok")
+            key = "pose_angry" if angry else {"stand": "stand_up", "sit": "sit_down", "ayubowan": "pose_ayubowan", "facepalm": "pose_facepalm",
+                                                       "shrug": "pose_shrug", "clap": "pose_clap",
+                                                       "flex": "pose_flex", "yawn": "pose_yawn"}.get(name, "pose_ok")
             self.say(line(key), "pout" if angry else "happy")
         return True
 
@@ -1156,7 +1158,12 @@ class WaifuApp(QObject):
         for nm, lbl in (("lie", "🛌 Lie down"), ("kneel", "🙇 Kneel (seiza)"), ("squat", "Squat"), ("bow", "🙇 Bow"),
                         ("hands_up", "🙌 Hands up!"), ("salute", "🫡 Salute"), ("peace", "✌ Peace sign"),
                         ("think", "🤔 Thinking"), ("arms_crossed", "Arms crossed"), ("hands_on_hips", "Hands on hips"),
-                        ("hug_self", "Hug herself"), ("shy", "Shy pose"), ("dance", "💃 Dance"), ("t_pose", "T-pose")):
+                        ("hug_self", "Hug herself"), ("shy", "Shy pose"), ("dance", "💃 Dance"), ("t_pose", "T-pose"),
+                        ("ayubowan", "🙏 Ayubowan!"), ("clap", "👏 Clap"), ("shrug", "🤷 Shrug"),
+                        ("facepalm", "🤦 Facepalm"), ("stretch", "🙆 Stretch"), ("cheer", "📣 Cheer"),
+                        ("hands_behind", "Hands behind back"), ("look_around", "👀 Look around"),
+                        ("point", "👉 Point at you"), ("thumbs_up", "👍 Thumbs up"),
+                        ("cover_eyes", "🙈 Cover eyes"), ("flex", "💪 Flex"), ("yawn", "🥱 Yawn")):
             held.addAction(lbl, lambda n=nm: self.do_command(n))
         held.addSeparator()
         held.addAction("🧍 Stand normally", lambda: self.do_command("stand"))

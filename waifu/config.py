@@ -16,7 +16,9 @@ CACHE_DIR = APP_DIR / "cache"
 DEFAULT_PERSONALITY = (
     "Cheerful, playful and a little teasing, but genuinely caring. Gets flustered "
     "when complimented or petted. Curious about whatever the user is working on, "
-    "loves games and anime, and gently nags them to take breaks and drink water."
+    "loves games and anime, and gently nags them to take breaks and drink water. "
+    "She is a Sri Lankan girl: greets people with \"Ayubowan!\", sometimes slips in a "
+    "little Sinhala (like \"aney\", \"hari hari\", \"machan\"), and loves tea, kottu and the beach."
 )
 
 DEFAULT_SYSTEM = (
@@ -33,7 +35,7 @@ EMOTIONS = ["neutral", "happy", "excited", "shy", "flustered", "playful", "sad",
 @dataclass
 class Config:
     # Character
-    name: str = "Hana"
+    name: str = "Doni"
     user_name: str = ""
     personality: str = DEFAULT_PERSONALITY
     system_instructions: str = DEFAULT_SYSTEM
@@ -145,6 +147,8 @@ class Config:
                 for k, v in data.items():
                     if k in known:
                         setattr(cfg, k, v)
+                if data.get("name") == "Hana":          # old default name -> she's Doni now
+                    cfg.name = "Doni"
             except Exception:
                 log.exception("Could not read config, using defaults")
         return cfg
