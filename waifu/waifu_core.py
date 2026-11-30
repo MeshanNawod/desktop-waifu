@@ -151,6 +151,12 @@ class CharacterWindow(QWidget):
         self._suppress_menu = False
         self._pose_left = 0.0
         self._jump_prep: tuple[float, float] | None = None
+        # drives that motivate what she does (0..1)
+        self.energy = 1.0            # drains while awake, recovers sitting / sleeping
+        self.boredom = 0.2           # grows when nothing happens; activities satisfy it
+        self.social = 0.0            # grows when you ignore her; your attention satisfies it
+        self._pleased_at = 0.0       # you were just sweet to her (a cute burst may follow)
+        self._last_cute = 0.0
         self.watching = ""           # coding / working: she peers at your screen
         self.feeling = ""            # joy / fear / anger / sadness / disgust / surprise / guilt / shame / pride
         self._feel_left = 0.0
@@ -304,25 +310,40 @@ class CharacterWindow(QWidget):
         if getattr(self, "in_activity", False):     # busy with an activity: no random hops / wandering off
             self._set_state(IDLE, duration=2.0)
             return
-        cute_chance = 0.28 if self.mood_label in ("happy", "playful") else 0.1
-        if not (self.busy or self.talking or self.ctx.music) and random.random() < cute_chance:
+        # Behaviour comes from how she feels, not dice: most of the time she simply stands there, breathing,
+        # shifting her weight and glancing around. She moves when something motivates her.
+        now = time.monotonic()
+        if (self._pleased_at and now - self._pleased_at < 25 and now - self._last_cute > 90
+                and self.mood_label in ("happy", "playful", "shy") and not (self.busy or self.talking or self.ctx.music)):
+            self._last_cute = now                   # a happy burst right after you were sweet to her
+            self._pleased_at = 0.0
             pick = getattr(self, "choose_cute", None)          # learned from how you react (learning.py)
             self.do_cute(pick(CUTE_ACTIONS) if pick else random.choice(CUTE_ACTIONS))
-            self.next_action = random.uniform(4, 8)
+            self.next_action = random.uniform(10, 18)
             return
         if self.busy or self.talking or self.ctx.music:
-            self._set_state(IDLE, duration=3.0)   # stays put (and dances if music is on)
+            self._set_state(IDLE, duration=8.0)   # stays put (and dances if music is on)
+            return
+        if self.energy < 0.3:                      # tired: sits down for a good while
+            self._set_state(SIT, duration=random.uniform(60, 150))
             return
         r = random.random()
-        if r < 0.15 + 0.45 * a:
-            span = (right - left)
-            self.target_x = max(left, min(right, self.px + random.uniform(-0.5, 0.5) * span))
+        wander = 0.12 + 0.3 * self.boredom * (0.5 + a)
+        if r < wander:                             # a few unhurried steps, then she stops and looks around
+            step = random.uniform(70, 240) * (0.6 + 0.8 * a)
+            cur = QCursor.pos().x()
+            toward = 1 if cur > self.px + self.width() / 2 else -1
+            d = toward if self.social > 0.5 else random.choice((-1, 1))      # missing you: drifts your way
+            self.target_x = max(left, min(right, self.px + d * step))
+            if abs(self.target_x - self.px) < 30:
+                self._set_state(IDLE, duration=random.uniform(12, 25))
+                return
             self.ctx.facing_left = self.target_x < self.px
-            self._set_state(WALK, duration=30)
-        elif r < 0.75:
-            self._set_state(IDLE, duration=random.uniform(3, 9) / (0.5 + a))
+            self._set_state(WALK, duration=20)
+        elif r < wander + 0.18 and self.energy < 0.75:
+            self._set_state(SIT, duration=random.uniform(30, 80))
         else:
-            self._set_state(SIT, duration=random.uniform(8, 22) * (1.5 - a))
+            self._set_state(IDLE, duration=random.uniform(14, 38) / (0.6 + 0.8 * a))
 
     def _tick(self) -> None:
         now = time.perf_counter()
@@ -350,6 +371,7 @@ class CharacterWindow(QWidget):
         ctx.angry += ((1.0 if self.angry_on else 0.0) - ctx.angry) * min(1.0, dt * 3)
         ctx.lie += ((1.0 if ctx.pose == "lie" and self.state in (IDLE, REACT, PET) else 0.0) - ctx.lie) * min(1.0, dt * 4)
         self._update_sick(dt)
+        self._update_drives(dt)
         # dancing to your music: a beat clock, and a groove that matches the song's mood
         self.ctx.beat_ph += dt * max(60.0, min(180.0, getattr(self, "bpm", 0.0) or 110.0)) / 60.0 * math.tau
         grooving = (self.music_on and not self.singing and self.ctx.groove and not self.user_pose
@@ -651,6 +673,18 @@ class CharacterWindow(QWidget):
             return float(self.sprites.feet_y()) if hasattr(self.sprites, "feet_y") else self.height() - 3.0
         except Exception:
             return self.height() - 3.0
+
+    def _update_drives(self, dt: float) -> None:
+        idle_for = time.monotonic() - self.last_interaction
+        if self.state in (SIT, SLEEP):
+            self.energy = min(1.0, self.energy + dt / (240 if self.state == SIT else 120))
+        else:
+            self.energy = max(0.0, self.energy - dt / 2700)
+        if idle_for > 45 and not self.ctx.music and not self.talking and not getattr(self, "in_activity", False):
+            self.boredom = min(1.0, self.boredom + dt / 200)
+        elif getattr(self, "in_activity", False) or self.ctx.music:
+            self.boredom = max(0.0, self.boredom - dt / 40)
+        self.social = min(1.0, self.social + dt / 900) if idle_for > 120 else max(0.0, self.social - dt / 30)
 
     def feel(self, name: str, intensity: float = 0.6) -> None:
         """Show a feeling with face, body and a little effect for a few seconds."""
@@ -1066,6 +1100,10 @@ class CharacterWindow(QWidget):
               "pet" (double click / stroking), "move" (dragging a part), "tug" (pulling hair / cloth).
         """
         self.last_interaction = time.monotonic()
+        self.boredom = max(0.0, self.boredom - 0.25)
+        self.social = max(0.0, self.social - 0.5)
+        if kind in ("pet", "gentle", "squeeze"):
+            self._pleased_at = time.monotonic()
         if self.state in (DRAG, FALL):
             return
         zone = zone or "body"

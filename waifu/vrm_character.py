@@ -576,7 +576,7 @@ class VrmCharacter:
         self._jelly_v = 0.0
         self.gesture: str | None = None
         self.gesture_t = 0.0
-        self._next_gesture = random.uniform(6, 12)
+        self._next_gesture = random.uniform(20, 40)
         self._saccade = np.zeros(2)
         self._next_saccade = 1.0
         self._cursor_far = True
@@ -1343,7 +1343,7 @@ class VrmCharacter:
             self.gesture_t += dt
             if self.gesture_t >= GESTURE_LEN.get(self.gesture, 2.0) or state in (DRAG, FALL, WALK, SLEEP):
                 self.gesture = None
-                self._next_gesture = random.uniform(9, 20)
+                self._next_gesture = random.uniform(28, 60)
             return
         # eye saccades: tiny quick jumps of the gaze, like real eyes
         self._next_saccade -= dt

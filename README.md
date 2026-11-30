@@ -236,6 +236,20 @@ Which one depends on where and how you touch, how fond she is of you, what just 
 up, guilty after snapping at you), and how often you keep doing it. Each feeling has its own face, body pose, hand
 shape and little effect (a "!", sweat drops, tears, gloom lines, sparkles...).
 
+## Calm, natural behaviour
+
+She doesn't fidget at random. Three slow drives decide what she does: **energy** (drains while awake; when it's low
+she sits and rests), **boredom** (grows when nothing happens; only then does she start an activity) and **missing you**
+(grows when you ignore her; she drifts toward your cursor). Cute moves are a reaction to you being sweet to her, and
+most of the time she simply stands there breathing, shifting her weight and glancing around.
+
+## Setting up her brain
+
+On first start (or Right-click → **🧠 Set up her brain**) she asks how she should think:
+**free & private on your PC** (one click installs [Ollama](https://ollama.com) and downloads a model that fits your PC,
+or uses [LM Studio](https://lmstudio.ai)), or **Google Gemini** (paste a free key). Set up both and the local model
+leads, with Gemini as a backup.
+
 ## Open-source brain on your PC
 
 Settings → AI → **"Open-source model on this PC"** makes a local model her main brain (Gemini only as a backup, never

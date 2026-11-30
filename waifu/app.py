@@ -214,10 +214,7 @@ class WaifuApp(QObject):
         self.play.menu_requested.connect(self._show_menu)
         QTimer.singleShot(1200, self.play.restore)
 
-        if not self.cfg.effective_api_key():
-            QTimer.singleShot(1500, self._first_run)
-        else:
-            QTimer.singleShot(1500, self._greet_on_start)
+        QTimer.singleShot(4500, self._startup_brain_check)       # local model probe runs at 3 s
 
     # ----------------------------------------------------------------- talking
     def say(self, text: str, emotion: str | None = None, speak: bool = True) -> None:
@@ -1125,9 +1122,32 @@ class WaifuApp(QObject):
         self.tray.setIcon(_app_icon())
         self.say("Settings saved!", "happy", speak=False)
 
+    def _startup_brain_check(self) -> None:
+        if self._has_brain():
+            self._greet_on_start()
+        else:
+            self._first_run()
+
     def _first_run(self) -> None:
-        self.say(f"Hi, I'm {self.cfg.name}! I need a Gemini API key to think. Let's set it up!", "excited")
-        QTimer.singleShot(1200, self.open_settings)
+        self.say(f"Hi, I'm {self.cfg.name}! I need a brain to think with... let's set one up together!", "excited",
+                 speak=False)
+        QTimer.singleShot(1200, self.open_brain_setup)
+
+    def open_brain_setup(self) -> None:
+        from .ui.brain_setup import BrainSetup
+        if getattr(self, "_brain_dlg", None) and self._brain_dlg.isVisible():
+            self._brain_dlg.raise_()
+            return
+        dlg = BrainSetup(self.cfg)
+        dlg.finished_setup.connect(lambda: (self._probe_local_brain(),
+                                            QTimer.singleShot(2500, lambda: self.say(
+                                                "Ooh, I can think now! Thank you~" if self._has_brain() else
+                                                "Hmm, I still don't have a brain... you can set it up any time from "
+                                                "my menu.", "happy" if self._has_brain() else "sad", speak=False))))
+        self._brain_dlg = dlg
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
 
     # ----------------------------------------------------------------- menus / tray
     def _menu(self) -> QMenu:
@@ -1279,6 +1299,7 @@ class WaifuApp(QObject):
             act.toggled.connect(lambda on, a=attr: self._toggle(a, on))
             m.addAction(act)
         m.addSeparator()
+        m.addAction("🧠 Set up her brain (AI)…", self.open_brain_setup)
         m.addAction("⚙ Settings", self.open_settings)
         m.addAction("Reset position", self.character.reset_position)
         m.addAction("Quit", self.quit)

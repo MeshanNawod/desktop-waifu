@@ -1914,7 +1914,9 @@ class Playground(QObject):
 
     def _end_act(self) -> None:
         self._act = None
-        self._next_play = random.uniform(18, 40)
+        self._next_play = random.uniform(120, 260)
+        if hasattr(self.c, "boredom"):
+            self.c.boredom = 0.05                       # that was fun
 
     def _her_plays(self, dt: float) -> None:
         """Now and then she does something: plays with her pets and toys, or reads, sips tea, exercises."""
@@ -1954,7 +1956,10 @@ class Playground(QObject):
         self._next_play -= dt
         if self._next_play > 0:
             return
-        self._next_play = random.uniform(18, 40)
+        if getattr(c, "boredom", 1.0) < 0.5:          # not bored: nothing to do yet
+            self._next_play = 20.0
+            return
+        self._next_play = random.uniform(90, 200)
         if not self._her_free() or c.state not in (IDLE, SIT, WALK) or c.busy or c.talking \
                 or getattr(c, "user_pose", None) or c.sulking:
             return
