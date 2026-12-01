@@ -26,5 +26,5 @@ The installer isn't code-signed, so Windows SmartScreen may warn you: click **Mo
 
 ### Also
 - She is now **Doni** 🇱🇰 with 13 new poses.
-- The project is licensed under **GPL-2.0-or-later**.
+- The project is licensed under the **MIT License**.
 - Full credits are in the README.

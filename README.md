@@ -474,4 +474,4 @@ If you made something used here and the credit is missing or wrong, please
 
 ## License
 
-This project is licensed under the GNU General Public License v2.0 or later (GPL-2.0-or-later). See [LICENSE](LICENSE).
+The code of this project is licensed under the MIT License. See [LICENSE](LICENSE). Models, assets and libraries made by others keep their own licenses, listed in the credits above.
