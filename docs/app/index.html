@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Doni</title>
+<meta name="description" content="Doni, your 3D anime companion, on your phone. Touch her, chat with her and play with her pets.">
+<meta name="theme-color" content="#1a1320">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<!-- iPhone / iPad: full screen from the home screen -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Doni">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #1a1320; --card: #2b2034; --ink: #f7eaf2; --muted: #c9b6cc; --line: #46344f;
+    --pink: #ff6fa6; --on-pink: #1a1320; --lilac: #b394ff;
+    --stage-a: #4a2142; --stage-b: #2c2352;
+    --clay: 0 10px 22px -10px rgba(0, 0, 0, .6), inset 0 -4px 0 rgba(0, 0, 0, .25), inset 0 2px 0 rgba(255, 255, 255, .07);
+  }
+  :root[data-theme="light"] {
+    --bg: #fff6fa; --card: #ffffff; --ink: #34233a; --muted: #6e5a72; --line: #f6cfe2;
+    --pink: #e8417f; --on-pink: #ffffff; --lilac: #8d63f0; --stage-a: #ffd6ea; --stage-b: #e6dcff;
+    --clay: 0 10px 22px -10px rgba(214, 70, 140, .3), inset 0 -4px 0 rgba(232, 65, 127, .07), inset 0 2px 0 #fff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+               font: 600 16px/1.45 "Nunito", system-ui, sans-serif; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column;
+         padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+         background: radial-gradient(120% 60% at 80% 0%, var(--stage-a), transparent 60%),
+                     radial-gradient(100% 60% at 0% 30%, var(--stage-b), transparent 60%), var(--bg); }
+  :focus-visible { outline: 3px solid var(--lilac); outline-offset: 2px; border-radius: 10px; }
+  header { display: flex; align-items: center; gap: 10px; padding: 10px 16px 4px; }
+  header img { width: 34px; height: 34px; }
+  header h1 { font: 700 21px "Fredoka", sans-serif; margin: 0; flex: 1; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 14px; border: 2px solid var(--line); background: var(--card);
+              color: var(--ink); display: grid; place-items: center; box-shadow: var(--clay); cursor: pointer; font: inherit; }
+  .icon-btn svg { width: 22px; height: 22px; }
+  .icon-btn[aria-pressed="true"] { background: var(--pink); color: var(--on-pink); border-color: transparent; }
+
+  #stage { position: relative; flex: 1; min-height: 0; touch-action: none; }
+  #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .bubble { position: absolute; left: 50%; top: 8px; transform: translate(-50%, -6px) scale(.92); max-width: min(88%, 420px);
+            padding: 10px 16px; border-radius: 18px; background: var(--card); border: 2px solid var(--line); box-shadow: var(--clay);
+            font-weight: 800; text-align: center; opacity: 0; pointer-events: none;
+            transition: opacity .25s, transform .3s cubic-bezier(.34, 1.56, .64, 1); z-index: 2; }
+  .bubble.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  .bubble small { display: block; color: var(--pink); font-size: 11px; letter-spacing: .5px; text-transform: uppercase; }
+  .loader { position: absolute; left: 50%; bottom: 40%; transform: translateX(-50%); width: min(260px, 70%); text-align: center;
+            color: var(--muted); font-weight: 800; font-size: 14px; transition: opacity .4s; }
+  .loader .bar { height: 10px; border-radius: 99px; background: var(--card); border: 2px solid var(--line); overflow: hidden; margin-top: 6px; }
+  .loader .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--pink), var(--lilac)); }
+  .ready .loader { opacity: 0; pointer-events: none; }
+  .tip { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 12px; color: var(--muted);
+         background: color-mix(in srgb, var(--card) 80%, transparent); padding: 4px 10px; border-radius: 10px; white-space: nowrap;
+         pointer-events: none; transition: opacity .6s; }
+
+  .feels { display: flex; gap: 8px; overflow-x: auto; padding: 8px 16px; scrollbar-width: none; }
+  .feels::-webkit-scrollbar { display: none; }
+  .chip { flex: none; min-height: 40px; padding: 6px 14px; border-radius: 14px; border: 2px solid var(--line); background: var(--card);
+          color: var(--ink); font: 800 14px "Nunito", sans-serif; box-shadow: var(--clay); cursor: pointer; }
+  .chip:active { transform: translateY(1px); }
+
+  form { display: flex; gap: 8px; padding: 6px 16px 12px; }
+  #msg { flex: 1; min-height: 48px; border-radius: 16px; border: 2px solid var(--line); background: var(--card); color: var(--ink);
+         padding: 0 14px; font: 700 16px "Nunito", sans-serif; }
+  #msg::placeholder { color: var(--muted); }
+  .send { min-width: 52px; border-radius: 16px; border: 0; background: linear-gradient(160deg, #ff8fbd, var(--pink)); color: #fff;
+          font: 700 16px "Fredoka", sans-serif; box-shadow: var(--clay); cursor: pointer; }
+
+  dialog { border: 2px solid var(--line); border-radius: 22px; background: var(--card); color: var(--ink); padding: 20px;
+           width: min(92vw, 440px); box-shadow: 0 30px 60px rgba(0, 0, 0, .5); }
+  dialog::backdrop { background: rgba(10, 6, 14, .6); }
+  dialog h2 { font: 700 22px "Fredoka", sans-serif; margin: 0 0 8px; }
+  dialog p { color: var(--muted); margin: 6px 0; font-size: 15px; }
+  dialog label { display: block; font-weight: 800; margin: 12px 0 4px; }
+  dialog input[type=password], dialog input[type=text] { width: 100%; min-height: 46px; border-radius: 12px; border: 2px solid var(--line);
+           background: var(--bg); color: var(--ink); padding: 0 12px; font: 700 15px "Nunito", sans-serif; }
+  .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .btn { min-height: 44px; padding: 0 18px; border-radius: 14px; border: 2px solid var(--line); background: var(--bg); color: var(--ink);
+         font: 700 15px "Fredoka", sans-serif; cursor: pointer; }
+  .btn.main { background: var(--pink); color: var(--on-pink); border-color: transparent; }
+  a { color: var(--pink); }
+  .check { display: flex; gap: 10px; align-items: center; font-weight: 800; margin-top: 12px; }
+  .check input { width: 22px; height: 22px; accent-color: var(--pink); }
+  @media (prefers-reduced-motion: reduce) { .bubble { transition: none; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="icon-192.png" alt="">
+  <h1>Doni</h1>
+  <button class="icon-btn" id="voiceBtn" type="button" aria-pressed="false" aria-label="Her voice on or off">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+  </button>
+  <button class="icon-btn" id="setBtn" type="button" aria-label="Settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+  </button>
+</header>
+
+<main id="stage">
+  <div class="bubble" id="bubble" role="status" aria-live="polite"></div>
+  <div class="loader" id="loader">Doni is getting ready… <span id="pct">0%</span><div class="bar"><i id="bar"></i></div></div>
+  <div class="tip" id="tip">Tap = soft touch · hold = hard touch · swipe = turn her</div>
+</main>
+
+<div class="feels" id="feels" role="group" aria-label="Show a feeling"></div>
+
+<form id="chat" autocomplete="off">
+  <label for="msg" style="position:absolute;left:-9999px">Message to Doni</label>
+  <input id="msg" placeholder="Say something to Doni…" enterkeyhint="send" maxlength="500">
+  <button class="send" type="submit" aria-label="Send">➤</button>
+</form>
+
+<dialog id="settings">
+  <h2>Settings</h2>
+  <p>To chat, Doni needs a brain. Paste a free <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Gemini API key</a>.
+     It is saved only on this phone and only sent to Google.</p>
+  <label for="key">Gemini API key</label>
+  <input id="key" type="password" placeholder="AIza…" autocomplete="off">
+  <label for="uname">Your name (optional)</label>
+  <input id="uname" type="text" placeholder="What should she call you?" maxlength="40">
+  <label class="check"><input id="light" type="checkbox"> Light mode</label>
+  <p style="margin-top:14px">Without a key she still reacts to your touches and feelings, and says cute things.</p>
+  <div class="row">
+    <button class="btn" type="button" id="clearKey">Remove key</button>
+    <button class="btn main" type="button" id="saveKey">Save</button>
+  </div>
+</dialog>
+
+<script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.178.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.178.0/examples/jsm/",
+      "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.5.5/lib/three-vrm.module.min.js"
+    }
+  }
+</script>
+<script type="module">
+  import { createDoni, FEELINGS } from "./doni.js";
+
+  // ---------- small storage helpers (may be blocked in private mode) ----------
+  const store = {
+    get(k, d = "") { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+    del(k) { try { localStorage.removeItem(k); } catch {} },
+  };
+  const root = document.documentElement;
+  if (store.get("doni.light") === "1") root.setAttribute("data-theme", "light");
+
+  const stage = document.getElementById("stage"), bubble = document.getElementById("bubble");
+  let bubbleTimer;
+  function say(text, tag, emo) {
+    bubble.innerHTML = "";
+    if (tag) { const s = document.createElement("small"); s.textContent = tag; bubble.appendChild(s); }
+    bubble.appendChild(document.createTextNode(text));
+    bubble.classList.add("show");
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => bubble.classList.remove("show"), Math.max(3200, text.length * 70));
+    speak(text);
+  }
+
+  // ---------- her voice (the phone's own text-to-speech) ----------
+  let voiceOn = store.get("doni.voice") === "1";
+  const voiceBtn = document.getElementById("voiceBtn");
+  voiceBtn.setAttribute("aria-pressed", String(voiceOn));
+  voiceBtn.onclick = () => { voiceOn = !voiceOn; store.set("doni.voice", voiceOn ? "1" : "0"); voiceBtn.setAttribute("aria-pressed", String(voiceOn));
+                             if (voiceOn) speak("Hi~"); };
+  function speak(text) {
+    if (!voiceOn || !("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/[~*]/g, ""));
+    const voices = speechSynthesis.getVoices();
+    u.voice = voices.find((v) => /female|samantha|zira|google.*english|aria|jenny/i.test(v.name)) || null;
+    u.pitch = 1.55; u.rate = 1.05;
+    u.onstart = () => doni && doni.talk(text.length * 0.06);
+    speechSynthesis.speak(u);
+  }
+
+  // ---------- 3D Doni ----------
+  const doni = createDoni(stage, {
+    onSay: (text, tag) => say(text, tag),
+    onProgress: (p) => { const n = Math.round(p * 100); document.getElementById("pct").textContent = n + "%"; document.getElementById("bar").style.width = n + "%"; },
+    onReady: () => { stage.classList.add("ready"); greet(); setTimeout(() => { document.getElementById("tip").style.opacity = "0"; }, 9000); },
+    onFail: () => { document.getElementById("loader").textContent = "Couldn't load Doni. Check your connection and reopen the app."; },
+  });
+  if (doni) doni.setDark(root.getAttribute("data-theme") !== "light");
+
+  const LINE = { joy: "I'm so happy you're here!", surprise: "Eh?! Really?!", anger: "Hmph! I'm angry now.",
+                 sadness: "I feel a little lonely…", fear: "I-is something there?", disgust: "Ew, gross…",
+                 guilt: "I'm sorry, it was my fault…", shame: "Don't look at me like that…", pride: "Hehe, I did it all by myself!" };
+  const feels = document.getElementById("feels");
+  Object.entries(FEELINGS).forEach(([k, f]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = f.label;
+    b.onclick = () => doni && doni.feel(k, LINE[k]);
+    feels.appendChild(b);
+  });
+
+  function greet() {
+    const name = store.get("doni.name");
+    const h = new Date().getHours();
+    const part = h < 5 ? "It's so late" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+    doni.feel("joy", `${part}${name ? ", " + name : ""}! I'm Doni~ Tap me, or say something!`, "Doni", 3);
+  }
+
+  // ---------- how YOU feel (same idea as the desktop app's emotional intelligence) ----------
+  const LEX = {
+    joy: /\b(happy|glad|great|awesome|amazing|yay|fun|wonderful|lol|haha\w*|hehe\w*|sathutu\w*)\b|[😀😃😄😁😊🥰😍🤗🎉✨😂🤣]/iu,
+    sadness: /\b(sad|unhappy|depress\w*|cry\w*|tears|lonely|alone|miss\w*|heartbroken|hopeless|dukai|duka\w*)\b|[😢😭😞😔💔🥺]/iu,
+    anger: /\b(angry|mad|furious|hate|annoy\w*|pissed|unfair|tharaha\w*)\b|[😠😡🤬]/iu,
+    fear: /\b(scared|afraid|anxious|anxiety|nervous|worried|worry|panic\w*|bayai)\b|[😨😰😱]/iu,
+    stress: /\b(stress\w*|overwhelm\w*|deadline|pressure|exam\w*|too much)\b/i,
+    tired: /\b(tired|exhausted|sleepy|drained|mahansi\w*)\b|[😴🥱]/iu,
+    pride: /\b(i did it|passed|got the job|won|promoted|finished|achieved|nailed it)\b/i,
+    love: /\b(love you|adore|you're cute|you are cute|aadarei)\b|[😘💖💗]/iu,
+  };
+  const NEG = /\b(not|no|never|don't|didn't|isn't)\s+(\w+\s+)?(happy|glad|great|fun)\b/i;
+  const REACT = { joy: ["joy", "Yay~ that makes me happy too!"], sadness: ["sadness", "…I'm here with you."],
+                  anger: ["surprise", "Whoa… what happened?"], fear: ["fear", "It's okay… I'm right here."],
+                  stress: ["guilt", "That sounds like a lot… breathe with me?"], tired: ["shame", "You should rest a little…"],
+                  pride: ["pride", "Waaah, you did it! I'm so proud of you!"], love: ["shame", "E-eh?! …I love you too~"] };
+  function readFeeling(text) {
+    if (NEG.test(text)) return "sadness";
+    const order = ["pride", "love", "sadness", "anger", "fear", "stress", "tired", "joy"];
+    return order.find((k) => LEX[k].test(text)) || "";
+  }
+
+  // ---------- chat (your own Gemini key; nothing else is sent anywhere) ----------
+  const history = JSON.parse(store.get("doni.history", "[]") || "[]");
+  const TAGS = Object.keys(FEELINGS);
+  function system() {
+    const name = store.get("doni.name") || "the user";
+    return `You are Doni, a cute, caring anime girl companion who lives in ${name}'s phone as a 3D character (from the DesktopWaifu app). ` +
+      `Speak naturally in 1-3 short sentences, warm and a little playful, no markdown, no emoji, no stage directions. ` +
+      `Emotional intelligence: notice how ${name} feels. Comfort them gently when they're sad, stressed or tired (acknowledge the feeling first), ` +
+      `stay calm and on their side when they're angry, celebrate their wins. Never brush feelings off or lecture. ` +
+      `If they seem unsafe or hopeless, be very kind and encourage them to reach out to someone they trust. ` +
+      `Begin every reply with exactly one tag from ${TAGS.map((t) => "[" + t + "]").join(" ")} for the feeling you show. ` +
+      `Local time: ${new Date().toLocaleString()}.`;
+  }
+  async function ask(text) {
+    const key = store.get("doni.key");
+    if (!key) { doni && doni.feel("surprise", "I need a brain to chat~ Tap ⚙ and paste a free Gemini key!"); return; }
+    history.push({ role: "user", parts: [{ text }] });
+    while (history.length > 20) history.shift();
+    bubble.classList.add("show"); bubble.textContent = "…";
+    try {
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: system() }] }, contents: history,
+                               generationConfig: { temperature: 0.9, maxOutputTokens: 200 } }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error?.message || r.status);
+      let reply = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
+      const m = reply.match(/^\s*\[(\w+)\]\s*/);
+      const emo = m && FEELINGS[m[1].toLowerCase()] ? m[1].toLowerCase() : "joy";
+      reply = reply.replace(/\[\w+\]\s*/g, "").trim() || "…";
+      history.push({ role: "model", parts: [{ text: reply }] });
+      store.set("doni.history", JSON.stringify(history));
+      doni ? doni.feel(emo, reply, "Doni", Math.max(4, reply.length * 0.07)) : say(reply);
+    } catch (e) {
+      history.pop();
+      doni && doni.feel("sadness", "My brain isn't working right now… check the key or your internet?");
+    }
+  }
+  document.getElementById("chat").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const box = document.getElementById("msg"), text = box.value.trim();
+    if (!text) return;
+    box.value = "";
+    const f = readFeeling(text);
+    if (f && doni) doni.feel(REACT[f][0], store.get("doni.key") ? "" : REACT[f][1], "", 3);   // her face reacts at once
+    if (store.get("doni.key")) ask(text);
+    else if (!f && doni) doni.feel("joy", "Ehehe~ I wish I could answer properly! Give me a brain in ⚙ settings~");
+  });
+
+  // ---------- settings ----------
+  const dlg = document.getElementById("settings");
+  document.getElementById("setBtn").onclick = () => {
+    document.getElementById("key").value = store.get("doni.key");
+    document.getElementById("uname").value = store.get("doni.name");
+    document.getElementById("light").checked = root.getAttribute("data-theme") === "light";
+    dlg.showModal();
+  };
+  document.getElementById("saveKey").onclick = () => {
+    const k = document.getElementById("key").value.trim();
+    k ? store.set("doni.key", k) : store.del("doni.key");
+    store.set("doni.name", document.getElementById("uname").value.trim());
+    const light = document.getElementById("light").checked;
+    store.set("doni.light", light ? "1" : "0");
+    light ? root.setAttribute("data-theme", "light") : root.removeAttribute("data-theme");
+    doni && doni.setDark(!light);
+    dlg.close();
+  };
+  document.getElementById("clearKey").onclick = () => { store.del("doni.key"); store.del("doni.history"); history.length = 0; document.getElementById("key").value = ""; };
+
+  // ---------- works offline after the first visit ----------
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>

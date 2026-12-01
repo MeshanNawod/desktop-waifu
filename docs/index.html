@@ -220,7 +220,7 @@
     <a class="brand" href="#top"><img src="images/icon.png" alt="">DesktopWaifu</a>
     <div class="links">
       <a href="#features">Features</a><a href="#life">Her life</a><a href="#music">Music</a>
-      <a href="#mind">Mind</a><a href="#brain">Brain</a><a href="#privacy">Privacy</a><a href="#install">Install</a>
+      <a href="#mind">Mind</a><a href="#brain">Brain</a><a href="#privacy">Privacy</a><a href="#install">Install</a><a href="#phone">Phone</a>
       <a href="https://github.com/MeshanNawod/desktop-waifu">GitHub</a>
     </div>
     <button class="icon-btn" id="theme" type="button" aria-label="Switch light or dark mode"><i data-lucide="moon" class="ico"></i></button>
@@ -238,7 +238,8 @@
         <a class="btn main" href="https://github.com/MeshanNawod/desktop-waifu/releases/latest/download/DesktopWaifu-Setup.exe"><i data-lucide="download" class="ico"></i>Download for Windows</a>
         <a class="btn ghost" href="https://github.com/MeshanNawod/desktop-waifu"><i data-lucide="github" class="ico"></i>Source on GitHub</a>
       </div>
-      <p class="small">Windows 10 / 11 · MIT license · <a href="https://github.com/MeshanNawod/desktop-waifu/releases">all releases</a></p>
+      <p class="small">Windows 10 / 11 · MIT license · <a href="https://github.com/MeshanNawod/desktop-waifu/releases">all releases</a> ·
+        <a href="app/">on your phone</a></p>
     </div>
 
     <div>
@@ -402,6 +403,23 @@
       <div class="reveal"><i data-lucide="hard-drive" class="ico"></i><b>Local AI only</b><span>Optional: nothing is sent to the cloud at all.</span></div>
       <div class="reveal"><i data-lucide="eraser" class="ico"></i><b>Forget me</b><span>Wipe everything she remembers with one click.</span></div>
       <div class="reveal"><i data-lucide="key-round" class="ico"></i><b>Your keys, your PC</b><span>Settings and memories stay in <code>%APPDATA%\DesktopWaifu</code>.</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="phone">
+  <div class="wrap">
+    <h2 class="reveal">Doni on your phone</h2>
+    <p class="sub reveal">Android and iPhone/iPad: install her as an app straight from your browser. Free, no app store.
+      Touch her, show her feelings, play with her pets, and chat with your own free Gemini key. She works offline once she's loaded.</p>
+    <div class="steps">
+      <div class="step reveal"><h3>Open the app page</h3><p>On your phone, open <a href="app/">meshannawod.github.io/desktop-waifu/app</a>.</p></div>
+      <div class="step reveal"><h3>Android (Chrome)</h3><p>Tap the <b>⋮</b> menu → <b>Add to Home screen</b> (or <b>Install app</b>).</p></div>
+      <div class="step reveal"><h3>iPhone / iPad (Safari)</h3><p>Tap <b>Share</b> → <b>Add to Home Screen</b> → <b>Add</b>.</p></div>
+    </div>
+    <div class="final reveal" style="margin-top:34px">
+      <div class="cta"><a class="btn main" href="app/"><i data-lucide="smartphone" class="ico"></i>Open Doni on your phone</a></div>
+      <p class="small">Tap = soft touch · hold = hard touch · swipe = turn her. Your key and chats stay on your phone.</p>
     </div>
   </div>
 </section>
@@ -683,10 +701,13 @@
     VRMUtils.combineSkeletons ? VRMUtils.combineSkeletons(gltf.scene) : null;
     VRMUtils.rotateVRM0(vrm);
     // Doni's colours (the same recolour the app uses for "Seed-chan")
+    const HIDE = ["arm_mat", "arm_plastic", "green_emit", "robo_face", "glass", "backpack_metal", "backpack_nm",
+                  "backpack_plastic", "armgear_plastic"];          // Seed-san's robot backpack (hidden in the app too)
     const COLORIZE = { hair: [1.0, 0.6, 0.78, 0.92], huku_bake: [1.0, 0.82, 0.92, 0.6], wear_metal: [0.95, 0.6, 0.85, 0.6], eye: [0.72, 0.45, 1.0, 0.55] };
     vrm.scene.traverse((o) => {
       if (o.isMesh) {
         o.castShadow = true; o.frustumCulled = false;
+          if (/robo_arm/i.test(o.name) || [].concat(o.material).some((m) => HIDE.includes((m.name || "").replace(/ \(Outline\)$/, "")))) { o.visible = false; return; }
         (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
           const key = Object.keys(COLORIZE).find((k) => (m.name || "").toLowerCase().includes(k));
           if (key && !m.userData.doni) { m.userData.doni = true; tint(m, COLORIZE[key]); }
