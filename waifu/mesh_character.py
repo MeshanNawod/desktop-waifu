@@ -76,15 +76,50 @@ class MeshModel:
         self.height = float(mx[1] - mn[1])
         self.min_y, self.max_y, self.center_x = 0.0, self.height, 0.0
         self.version = 1
-        files = [mesh.textures[r] for r in ("basecolor",) if r in mesh.textures]
-        self.g = _Images(files)
-        self.textures = [{"source": i} for i in range(len(files))]
-        mat = Material(tex=0 if files else None, shade=[0.62, 0.6, 0.66], shade_shift=0.15, shade_toony=0.55,
-                       double_sided=True)
-        mat.cloth = bool(meta.get("cloth"))
-        self.materials = [mat]
-        prim = Prim(0, p.astype(np.float32), mesh.nrm, mesh.uv, None, None, mesh.idx, 0)
-        self.mesh_prims = {0: [prim]}
+        p = p.astype(np.float32)
+        mats_meta = meta.get("materials")
+        if mats_meta and mesh.parts:
+            # one texture per FBX material (character.json "materials": {name: {"tex": ..., "alpha": ...}})
+            files, self.materials, index = [], [], {}
+            hidden = set(meta.get("hide_materials", []))
+            for name, mm in mats_meta.items():
+                tex = None
+                if mm.get("tex"):
+                    f = Path(path).parent / mm["tex"]
+                    if f.exists():
+                        files.append(f)
+                        tex = len(files) - 1
+                shade = mm.get("shade", [0.8, 0.76, 0.8])
+                mat = Material(tex=tex, color=mm.get("color", [1.0, 1.0, 1.0, 1.0]), shade=shade,
+                               shade_shift=float(mm.get("shade_shift", 0.1)), shade_toony=float(mm.get("toony", 0.25)),
+                               double_sided=bool(mm.get("double_sided", True)),
+                               alpha_mode={"mask": 1, "blend": 2}.get(mm.get("alpha", ""), 0),
+                               cutoff=float(mm.get("cutoff", 0.35)), queue=int(mm.get("queue", 0)))
+                mat.kind = {"hair": 1, "skin": 2}.get(mm.get("kind", ""), 0)
+                mat.cloth = name in meta.get("cloth", {}).get("materials", [])
+                index[name] = len(self.materials)
+                self.materials.append(mat)
+            self.materials.append(Material(shade=[0.8, 0.78, 0.8], double_sided=True))   # fallback
+            prims = []
+            for mname, v0, vn, i0, i_n in mesh.parts:
+                if mname in hidden or i_n == 0:
+                    continue
+                sl = slice(v0, v0 + vn)
+                prims.append(Prim(0, p[sl], mesh.nrm[sl], mesh.uv[sl], None, None,
+                                  (mesh.idx[i0:i0 + i_n] - v0).astype(np.uint32), index.get(mname, len(self.materials) - 1)))
+            self.g = _Images(files)
+            self.textures = [{"source": i} for i in range(len(files))]
+            self.mesh_prims = {0: prims}
+        else:
+            files = [mesh.textures[r] for r in ("basecolor",) if r in mesh.textures]
+            self.g = _Images(files)
+            self.textures = [{"source": i} for i in range(len(files))]
+            mat = Material(tex=0 if files else None, shade=[0.62, 0.6, 0.66], shade_shift=0.15, shade_toony=0.55,
+                           double_sided=True)
+            mat.cloth = bool(meta.get("cloth"))
+            self.materials = [mat]
+            self.mesh_prims = {0: [Prim(0, p, mesh.nrm, mesh.uv, None, None, mesh.idx, 0)]}
+        prim = Prim(0, p, mesh.nrm, mesh.uv, None, None, mesh.idx, 0)   # whole body, for analysis
         self.nodes = [Node("mesh", -1, [], np.zeros(3), np.array([0, 0, 0, 1.0]), np.ones(3), 0, None)]
         self.draw_nodes = [0]
         self.skins = []

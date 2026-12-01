@@ -24,3 +24,6 @@ build_log.txt
 
 # local copies of the 3D models for previewing the website
 docs/_local/
+
+# realistic Doni (CGTrader Royalty Free model): kept on this PC only, not redistributed
+assets/models/DoniReal/

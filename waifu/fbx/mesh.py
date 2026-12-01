@@ -22,6 +22,8 @@ class StaticMesh:
     uv: np.ndarray             # (N,2), v flipped to top-left origin
     idx: np.ndarray            # (M,) uint32 triangles
     textures: dict = field(default_factory=dict)   # role -> file path (basecolor, normal, ...)
+    # one entry per FBX geometry: (material name, first vertex, vertex count, first index, index count)
+    parts: list = field(default_factory=list)
 
 
 def _p70(node: FbxNode, name: str, default=None):
@@ -64,28 +66,38 @@ def _layer(geo: FbxNode, layer: str, data: str, index: str, n_corners: int, vidx
     return arr
 
 
+def _clean_name(raw) -> str:
+    """FBX object names look like "body" + NUL + SOH + "Material"; keep just "body"."""
+    name = str(raw).split(chr(0))[0].split(chr(1))[0]
+    return name.removesuffix(" Material").strip()
+
+
 def load_fbx_mesh(path: str | Path) -> StaticMesh:
     path = Path(path)
     st = path.stat()
-    key = hashlib.sha1(f"{path.resolve()}|{st.st_size}|{st.st_mtime_ns}|v2".encode()).hexdigest()[:16]
+    key = hashlib.sha1(f"{path.resolve()}|{st.st_size}|{st.st_mtime_ns}|v4".encode()).hexdigest()[:16]
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache = CACHE_DIR / f"fbxmesh_{key}.npz"
     textures = _find_textures(path)
     if cache.exists():
         d = np.load(cache)
-        return StaticMesh(d["pos"], d["nrm"], d["uv"], d["idx"], textures)
+        parts = [(str(n), int(a), int(b), int(c), int(e)) for n, (a, b, c, e) in zip(d["part_mat"], d["part_rng"])]
+        return StaticMesh(d["pos"], d["nrm"], d["uv"], d["idx"], textures, parts)
 
     root = parse(path)
     objs = root.find("Objects")
     gs = root.find("GlobalSettings")
     unit = float((_p70(gs, "UnitScaleFactor") or [1.0])[0]) * 0.01   # FBX units are cm by default
     models = {o.props[0]: o for o in objs.find_all("Model")}
+    mat_name = {o.props[0]: _clean_name(o.props[1]) for o in objs.find_all("Material")}
     links = {}
     for c in root.find("Connections").children:
         if c.props[0] == "OO":
             links.setdefault(c.props[1], []).append(c.props[2])
     all_pos, all_nrm, all_uv, all_idx = [], [], [], []
+    parts = []
     base = 0
+    ibase = 0
     for geo in objs.find_all("Geometry"):
         if len(geo.props) < 3 or geo.props[2] != "Mesh":
             continue
@@ -135,12 +147,18 @@ def load_fbx_mesh(path: str | Path) -> StaticMesh:
         all_nrm.append(nrm)
         all_uv.append(np.column_stack([u[:, 0], 1.0 - u[:, 1]]))
         all_idx.append(inv[tri].ravel() + base)
+        mname = ""
+        if owner is not None:
+            mname = next((mat_name[x] for x, tos in links.items() if x in mat_name and owner.props[0] in tos), "")
+        parts.append((mname, base, len(uniq), ibase, len(all_idx[-1])))
         base += len(uniq)
+        ibase += len(all_idx[-1])
     if not all_pos:
         raise ValueError("No mesh geometry found in FBX")
     mesh = StaticMesh(np.concatenate(all_pos).astype(np.float32), np.concatenate(all_nrm).astype(np.float32),
-                      np.concatenate(all_uv).astype(np.float32), np.concatenate(all_idx).astype(np.uint32), textures)
-    np.savez(cache, pos=mesh.pos, nrm=mesh.nrm, uv=mesh.uv, idx=mesh.idx)
+                      np.concatenate(all_uv).astype(np.float32), np.concatenate(all_idx).astype(np.uint32), textures, parts)
+    np.savez(cache, pos=mesh.pos, nrm=mesh.nrm, uv=mesh.uv, idx=mesh.idx,
+             part_mat=np.array([pt[0] for pt in parts]), part_rng=np.array([pt[1:] for pt in parts], np.int64).reshape(-1, 4))
     log.info("FBX %s: %d vertices, %d triangles (cached)", path.name, len(mesh.pos), len(mesh.idx) // 3)
     return mesh
 
