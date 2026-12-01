@@ -77,7 +77,19 @@ The installer isn't code-signed, so Windows SmartScreen may say "Windows protect
 **Make your own variant:** copy `Seed-chan.variant.json`, then change the `colorize` colours (`[r, g, b, strength, brightness]`
 per material), the `bone_scale`, the `accessories` (`cat_ears`, `bow`), the `blush` and the `hair_physics`. It shows up in the Character menu.
 
-**Add your own:**
+**Add your own, the easy way:** Right-click her → 👗 Character → **➕ Add a 3D character…**
+- Choose a `.vrm` or `.fbx` file on your PC, or paste a **direct download link** to a `.vrm`.
+- Before adding a VRM, she shows its built-in license: who made it, who may use it, and the license link. Tick
+  "I'm allowed to use this model" to continue.
+- Added characters are marked ★ in the menu. They're kept in `%APPDATA%\DesktopWaifu\models` on your PC only, so they
+  survive updates and are never uploaded anywhere. You can remove them from the same menu.
+- Free places to get characters: [VRoid Hub](https://hub.vroid.com/en/models?is_downloadable=true) (check each model's
+  conditions), [VRoid Studio](https://vroid.com/en/studio) (make your own) and the [VRM samples](https://vrm.dev/en/samples/).
+- A `.vrm` works best: it walks, poses, makes faces and shows every feeling. A static `.fbx` keeps the pose it was made in.
+  For FBX models with several materials, `character.json` can give each one its own texture with
+  `"materials": {"body": {"tex": "textures/body.jpg", "kind": "skin"}, "hair": {"tex": "textures/hair.png", "alpha": "mask"}}`.
+
+**Add your own, by hand:**
 - Drop a `.vrm` into `assets/models/` (VRoid Studio → *Export VRM*). Every VRM also gets a realistic "2" version.
 - Put a `.fbx` and its textures in a folder under `assets/models/`. Add an optional `character.json` such as
   `{"name": "...", "front": "+x", "tpose": true, "arm_down_deg": 76}`.

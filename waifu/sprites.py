@@ -696,6 +696,18 @@ def list_characters() -> list[tuple[str, str, str]]:
             except Exception:  # noqa: BLE001
                 pass
         out.append((f"3D: {name}", "vrm", str(f)))
+    # characters the user added (Character → Add a 3D character…), kept in %APPDATA%\DesktopWaifu\models
+    from .model_import import user_models
+    vrms, fbxs = user_models()
+    for f in vrms:
+        out.append((f"★ {f.stem}", "vrm", str(f)))
+    for f in fbxs:
+        name = f.parent.name
+        try:
+            name = json.loads(f.with_name("character.json").read_text(encoding="utf-8")).get("name", name)
+        except Exception:  # noqa: BLE001
+            pass
+        out.append((f"★ {name}", "vrm", str(f)))
     out += [("Live picture: scarf girl", "image", ""), ("Drawn: scarf girl", "scarf", ""),
             ("Drawn: classic pink", "classic", "")]
     return out

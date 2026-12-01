@@ -1233,6 +1233,16 @@ class WaifuApp(QObject):
             act = QAction(label, chars, checkable=True, checked=active)
             act.triggered.connect(lambda _=False, s=style, p=path: self.choose_character(s, p))
             chars.addAction(act)
+        chars.addSeparator()
+        chars.addAction("➕ Add a 3D character…", self.open_add_model)
+        from .model_import import user_models
+        mine = [p for p in sum(user_models(), []) if str(p).lower() != cur_path]
+        if mine:
+            rm = chars.addMenu("🗑 Remove a character I added")
+            for p in mine:
+                rm.addAction(p.stem if p.suffix.lower() == ".vrm" else p.parent.name,
+                             lambda _=False, p=p: self._remove_model(p))
+        chars.addAction("📂 Open my characters folder", self._open_models_folder)
         sing = m.addMenu("🎵 Sing & voice")
         sing.addAction("🎤 Sing a song", lambda: self.sing("song"))
         sing.addAction("🎶 Hum a tune", lambda: self.sing("hum"))
@@ -1320,6 +1330,31 @@ class WaifuApp(QObject):
         self.tray.setIcon(_app_icon())
         self._follow()
         self.say("Ta-da! How do I look?", "happy")
+
+    def open_add_model(self) -> None:
+        from .ui.add_model import AddModel
+        self._add_model = dlg = AddModel()
+        dlg.imported.connect(lambda path: self.choose_character("vrm", path))
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+
+    def _remove_model(self, path) -> None:
+        from PySide6.QtWidgets import QMessageBox
+        from .model_import import ImportError_, remove
+        name = path.stem if path.suffix.lower() == ".vrm" else path.parent.name
+        if QMessageBox.question(None, "Remove character", f"Remove \"{name}\" from your characters?\n"
+                                "This deletes your imported copy (the file you picked first is not touched).") \
+                != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            remove(path)
+        except (ImportError_, OSError) as e:
+            QMessageBox.warning(None, "Remove character", str(e))
+
+    def _open_models_folder(self) -> None:
+        from .ui.add_model import AddModel
+        AddModel.open_folder()
 
     def _toggle(self, attr: str, on: bool) -> None:
         setattr(self.cfg, attr, on)
