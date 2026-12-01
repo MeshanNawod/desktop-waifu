@@ -155,7 +155,7 @@ class FingerPhysics:
             for i, b in enumerate(chain):
                 k, c, gain = CHAIN[min(i, 2)]
                 sp = self.curl[b]
-                life = math.sin(t * self._rate[b] + self._phase[b]) * (1.6 if i == 0 else 1.0)
+                life = math.sin(t * self._rate[b] + self._phase[b]) * (3.5 if i == 0 else 2.2)
                 target = life + (flex_amt * (1.0, 1.3, 0.9)[min(i, 2)] if key == flex_key else 0.0)
                 force = dc * gain * 22.0 + parent_x * k * 0.35          # inertia + pulled by the joint before
                 x = sp.step(dt, force, target)

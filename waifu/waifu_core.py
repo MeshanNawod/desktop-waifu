@@ -42,7 +42,7 @@ ZONE_HINTS = {
     "nose": "Nose: click = boop · hold = squish",
     "cheek": "♡ Cheek: hold = squish (puni puni~) · double-click = stroke · drag = tilt her head",
     "mouth": "Mouth: click = boop · hold = shush",
-    "hand": "♡ Hand: drag = move her arm · drag far = lift her by the hand · double-click = hold hands",
+    "hand": "♡ Hand: drag = move her arm (even onto her body) · drag a fingertip = bend that finger · drag sideways = walk together · drag up = lift her",
     "leg": "Leg: drag = move her leg · drag far = lift her upside down",
     "body": "Body: drag = make her lean · drag far = pick her up · hold = squeeze-hug · right-drag = rotate her",
     "sensitive": "Careful… gentle stroke = shy smile · sudden touch = flustered!",
@@ -1006,8 +1006,9 @@ class CharacterWindow(QWidget):
                 self._do_hand_walk(gp)
                 return
             mode = self.gestures.move(gp)
+            bending = bool(getattr(self.sprites, "_finger_hit", None) or getattr(self.sprites, "_finger_drag", None))
             if mode == "lift" and self._press_zone.startswith("hand") and not self._dragging \
-                    and self._over_me(gp):
+                    and (bending or self._over_me(gp)):
                 mode = "move"          # moving her hand around on her own body: place it, don't pick her up
             if mode in ("move", "pull") and not self._dragging:
                 # you're moving THIS part of her: head tilts, arm / leg follows, hair is pulled, body leans
@@ -1068,6 +1069,8 @@ class CharacterWindow(QWidget):
     # ----------------------------------------------------------------- walking hand in hand
     def _wants_hand_walk(self, gp: QPointF) -> bool:
         """Holding her hand and moving sideways (not up) = walk together along the taskbar."""
+        if getattr(self.sprites, "_finger_hit", None):
+            return False                         # bending one of her fingers, not walking her
         if not self._press_zone.startswith("hand") or self._dragging or                 self.state in (DRAG, FALL, KNOCK, SLEEP) or self.sulking:
             return False
         d = gp - self._press_global

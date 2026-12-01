@@ -1,38 +1,19 @@
 ## Download
 
-**[⬇ DesktopWaifu-Setup.exe](https://github.com/MeshanNawod/desktop-waifu/releases/download/v1.2.0/DesktopWaifu-Setup.exe)**. Windows 10/11, no admin rights needed.
+**[⬇ DesktopWaifu-Setup.exe](https://github.com/MeshanNawod/desktop-waifu/releases/download/v1.2.1/DesktopWaifu-Setup.exe)**. Windows 10/11, no admin rights needed.
 The installer isn't code-signed, so Windows SmartScreen may warn you: click **More info → Run anyway**.
-Installing over 1.1.0 keeps your settings and memories.
+Installing over an older version keeps your settings and memories.
 
-📱 **New: Doni on your phone** (Android & iPhone): open [meshannawod.github.io/desktop-waifu/app](https://meshannawod.github.io/desktop-waifu/app/) and *Add to Home Screen*.
+📱 Doni on your phone (Android & iPhone): open [meshannawod.github.io/desktop-waifu/app](https://meshannawod.github.io/desktop-waifu/app/) and *Add to Home Screen*.
 
-## What's new in 1.2.0
+## What's new in 1.2.1
 
-### 🧠 She understands you
-- **Emotional intelligence:** she reads how you feel from what you type (including Sinhala/Singlish words and emoji),
-  shows it on her face at once, comforts you when you're sad, celebrates your wins, and remembers your mood patterns.
-- **Webcam (optional, all on your PC):** she looks at your face, smiles back when you smile, gets shy if you lean in.
-- **Teach her tricks:** "when I say good night, wave".
-- **🌐 25 languages:** Sinhala and Singlish work out of the box; other languages are translated once by her AI.
-  Her voice switches to a matching neural voice.
+- **Bend her fingers:** press one of her fingertips and drag. That finger bends, and when you let go it springs back
+  with a little wobble. Works for all ten fingers, including the thumbs.
+- **Livelier hands:** her fingers drift more visibly on their own while she stands.
+- **Toys in her hand:** drop the ball, yarn or a treat gently anywhere on her. She takes it and holds it up in her
+  hand, and she throws the ball back at your cursor.
+- The hand hint (hover her hand) now explains everything you can do with it.
 
-### 🧗 She explores your desktop
-- Climbs window edges (the scroll-bar side) and screen sides, stands and walks on top of windows, rides along when you
-  move them, and lands on them when she falls.
-- Hangs upside down from the top of the screen and peeks down at you.
-- Hide and seek: hides behind your windows, or walks off the edge of the screen and comes back.
-
-### 🤝 Play together
-- Walk **hand in hand** along the taskbar; put her hand anywhere on her body; pull her hair and clothes.
-- She **throws the ball at your cursor**, and takes toys you put in her hand.
-- Finger gestures: counting, pointing, beckoning, drumming. Every finger joint and her toes have physics.
-
-### 🌿 A real day
-- She gets tired from standing and sits down, then gets up and walks again; scratches her nose, fixes her hair,
-  rubs sleepy eyes; jumps at sudden loud sounds. No more waving for no reason.
-- **Screen light:** the colours on your screen reflect on her.
-- **Add your own 3D characters** (.vrm / .fbx, from a file or a link) with a license check.
-- Cuter garden: smiling pots and flowers.
-
-### Also
-- The project is now **MIT licensed**. Full credits are in the README.
+Everything from 1.2.0 is included: climbing and standing on windows, peeking from the top, hide and seek, emotional
+intelligence, 25 languages (Sinhala and Singlish built in), hand-in-hand walks, ball throwing, daily habits and more.

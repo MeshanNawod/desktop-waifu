@@ -743,6 +743,8 @@ class VrmCharacter:
         self.lean_sign = 1.0
         self._tug_hand: tuple[str, QPointF] | None = None
         self._hand_keep = 0.0                   # time until a hand you placed on her body goes back
+        self._finger_hit = None                 # fingertip under the cursor (side, finger)
+        self._finger_drag = None                # (side, finger, curl deg, spread deg) while you bend one finger
         self._pinned: list = []
         self._press_local = QPointF()
         self._W = None
@@ -842,6 +844,9 @@ class VrmCharacter:
         if not (0 <= x < img.width() and 0 <= y < img.height()) or img.pixelColor(x, y).alpha() < 20:
             return None
         lx, ly = local.x(), local.y()
+        self._finger_hit = self._fingertip_at(lx, ly)
+        if self._finger_hit:
+            return "hand_l" if self._finger_hit[0] == "left" else "hand_r"
         for name, p, r in self._zones():
             sx, sy = self.project(p)
             rp = r * self.ppm
@@ -961,6 +966,27 @@ class VrmCharacter:
         else:
             joints = list(self.springs.joints)
             self.springs.kick(joints, self._canon((side * 0.03, 0.03, 0.0)))
+
+    def _fingertip_at(self, lx: float, ly: float):
+        """(side, finger) when the point is on one of her fingertips, else None."""
+        if self._W is None:
+            return None
+        m = self.m
+        best, best_d = None, max(7.0, 0.016 * self.k * self.ppm)
+        for side in ("left", "right"):
+            for f in ("Thumb", "Index", "Middle", "Ring", "Little"):
+                d_ = m.bone_pos(self._W, f"{side}{f}Distal")
+                i_ = m.bone_pos(self._W, f"{side}{f}Intermediate")
+                if i_ is None:
+                    i_ = m.bone_pos(self._W, f"{side}{f}Proximal")
+                if d_ is None or i_ is None:
+                    continue
+                for tip in (d_, d_ + (d_ - i_) * 0.8):           # the distal joint and the very tip
+                    sx, sy = self.project(tip)
+                    dd = math.hypot(sx - lx, sy - ly)
+                    if dd < best_d:
+                        best, best_d = (side, f), dd
+        return best
 
     def _screen_to_body_plane(self, pt: QPointF) -> np.ndarray | None:
         """Screen point -> world point on a plane just in front of her body (where a hand would rest on it)."""
@@ -1272,6 +1298,16 @@ class VrmCharacter:
 
         # holding a hand: the arm follows your cursor. 2-bone IK (shoulder, elbow, wrist) so the elbow bends
         # naturally and you can put her hand anywhere: on her chest, her cheek, her head...
+        if self._finger_drag:
+            side, finger, amount, spread = self._finger_drag
+            s_ = 1 if side == "left" else -1
+            if finger == "Thumb":
+                for seg, k_ in (("Metacarpal", 0.3), ("Proximal", 0.6), ("Distal", 0.7)):
+                    P[f"{side}Thumb{seg}"] = _ry(s_ * amount * k_)
+            else:
+                P[f"{side}{finger}Proximal"] = q_mul(_ry(s_ * spread), _rz(-s_ * amount * 0.8))
+                P[f"{side}{finger}Intermediate"] = _rz(-s_ * amount * 1.0)
+                P[f"{side}{finger}Distal"] = _rz(-s_ * amount * 0.7)
         if self._tug_hand and self._W is not None:
             if self._hand_keep and self.t > self._hand_keep:
                 self._tug_hand, self._hand_keep = None, 0.0
@@ -1335,6 +1371,17 @@ class VrmCharacter:
     # ------------------------------------------------------------------ touch & move every part
     def manipulate(self, zone: str, delta) -> None:
         """You drag one part of her: that part follows the cursor (None = let go, it springs back)."""
+        if zone in ("hand_l", "hand_r") and (self._finger_drag or getattr(self, "_finger_hit", None)):
+            side, finger = (self._finger_drag or (*self._finger_hit, 0.0))[:2]
+            if delta is None:                    # let go: the finger springs back with a little wobble
+                self._finger_drag = None
+                self.fingers.kick(side, 0.5)
+                return
+            amount = max(0.0, min(105.0, math.hypot(delta.x(), delta.y()) * 1.1))
+            spread = max(-20.0, min(20.0, delta.x() * (0.25 if side == "left" else -0.25)))
+            self._finger_drag = (side, finger, amount, spread)
+            self.timers["blush"] = max(self.timers["blush"], 0.8)
+            return
         if zone in ("hand_l", "hand_r"):
             self.tug(zone, delta)
         elif zone in ("leg_l", "leg_r"):
