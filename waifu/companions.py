@@ -1820,7 +1820,7 @@ class Playground(QObject):
         if not self._her_free() and not c.asleep:
             return
         zone = c._zone_at(lp) if lp is not None and hasattr(c, "_zone_at") else ""
-        if zone.startswith("hand") and isinstance(t, Toy) and t.kind in ("ball", "yarn", "treat"):
+        if isinstance(t, Toy) and t.kind in ("ball", "yarn", "treat"):
             # put right into her hand: she takes it, looks at it happily... and the ball comes back at your cursor
             self._hug(t, seconds=3.5 if t.kind == "ball" else 7.0)
             if t.kind == "ball":

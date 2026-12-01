@@ -872,11 +872,14 @@ class CharacterWindow(QWidget):
             else:
                 draw_spray(p, hp[0], hp[1], side, hr.height() * 0.55, self.ctx.t)
             return
-        hp = self.sprites.hands_point() if hasattr(self.sprites, "hands_point") else None
-        if hp is not None:               # in her hands
+        one_hand = k in ("ball", "yarn", "treat")
+        hp = (self.sprites.hands_point("right" if one_hand else None) if hasattr(self.sprites, "hands_point") else None)
+        if hp is not None:               # in her hands (small things: in her right hand)
             k = self.ctx.holding
-            drop = {"tea": 0.05, "book": 0.12, "ball": 0.3}.get(k, 0.32)
+            drop = {"tea": 0.05, "book": 0.12, "ball": -0.05, "yarn": -0.05, "treat": 0.0}.get(k, 0.32)
             cx, cy = hp[0], hp[1] + size * drop
+            if one_hand:
+                size *= 0.75
         bob = math.sin(self.ctx.t * 2.2) * 1.5
         draw_thing(p, self.ctx.holding, cx, cy + bob, size)
 

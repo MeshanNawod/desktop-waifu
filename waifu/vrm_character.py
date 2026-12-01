@@ -224,6 +224,13 @@ def hold_pose(name: str, t: float) -> dict[str, np.ndarray]:
         P = _arm_pair(-38, -25, -62, -105, -10)
         P.update({"spine": _rz(sway * 0.6), "head": q_mul(_rx(10), _rz(sway + 6))})
         return P
+    if name == "show":         # holding something small up in her right hand, looking at it happily
+        bob = math.sin(t * 2.0) * 4
+        P = {"rightUpperArm": q_mul(q_mul(_rx(-40), _ry(-25)), _rz(52)), "rightLowerArm": q_mul(_ry(70 + bob), _rz(-10)),
+             "rightHand": _rx(-30), "head": q_mul(_rx(6), _rz(-5)),
+             "rightIndexProximal": _rz(30), "rightMiddleProximal": _rz(35), "rightRingProximal": _rz(40),
+             "rightLittleProximal": _rz(45), "rightThumbProximal": _ry(-25)}
+        return P
     if name == "cross":        # arms crossed, chin up: "Hmph!"
         P = _arm_pair(-30, -22, -70, -128, -12)
         P["leftLowerArm"] = q_mul(P["leftLowerArm"], _rx(8))
@@ -1202,7 +1209,8 @@ class VrmCharacter:
                 hh = (hips[1] - self.m.min_y) if hips is not None else 0.5 * self.m.height
                 hip[1] = -hh * drop
         elif state not in (DRAG, FALL, SLEEP, KNOCK) and (ctx.holding or ctx.angry > 0.3):
-            P.update(hold_pose("hug" if ctx.holding else "cross", t))
+            P.update(hold_pose(("show" if ctx.holding in ("ball", "yarn", "treat") else "hug") if ctx.holding
+                               else "cross", t))
             if not ctx.holding and state in (IDLE, REACT):
                 hip[1] -= abs(math.sin(t * 5.0)) * 0.006 * self.k if int(t * 0.8) % 3 == 0 else 0.0   # stomp stomp
         if ctx.land > 0.01 and state not in (DRAG, FALL, SLEEP, KNOCK, SIT):
