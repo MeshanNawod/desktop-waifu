@@ -326,6 +326,28 @@ or say "forget the trick good night".
 - **Screen light:** the colours on your screen beside her light her up and shine along her edges, like a real person
   sitting in front of a monitor. Turn it off in the menu; it's always off with the privacy lock.
 
+## A day in her life
+
+- **Tired legs:** after standing or walking for a few minutes she sits down to rest ("phew~"), then gets up again,
+  often with a big stretch, and wanders off somewhere.
+- **Little habits:** now and then she scratches her nose, fixes her hair tie behind her head, drums her fingers or
+  looks around. When she's sleepy she rubs her eyes. Her hands go exactly to her nose, eyes or hair (arm IK).
+- **Jumpy:** a sudden loud bang from your PC (with *Listen to music with me* on) makes her jump and squeak, and wakes
+  her up if she was asleep.
+- **Touch her any way:** drag her hand and it goes right where your cursor is, even onto her own chest, cheek or head,
+  and stays there for a moment. Grab and pull her hair or the hem of her clothes.
+
+## She speaks your language
+
+Right-click → **🌐 Language**: English, සිංහල Sinhala, **Singlish** (Sinhala in English letters), தமிழ் Tamil,
+日本語, 한국어, 中文, हिन्दी, Bengali, Urdu, Nepali, Thai, Vietnamese, Indonesian, Malay, Filipino, Arabic, Turkish,
+Russian, Spanish, Portuguese, French, German, Italian, or **auto** (she answers in whatever language you write).
+
+- Her AI replies in that language, and her voice switches to a matching Microsoft neural voice.
+- Her own little lines (reactions, jokes, reminders) are **translated once** by her AI when you choose the language and
+  saved on your PC, so they work offline after that.
+- If Windows has no offline voice for the language, she offers to open *Settings → Speech* so you can download one.
+
 ## Finger and toe physics
 
 All ten fingers have physics on every joint (30 finger joints on a VRM), and so do her toes:

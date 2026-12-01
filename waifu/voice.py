@@ -93,10 +93,15 @@ def synth_sapi(text: str) -> SpeechAudio:
 
     path = CACHE_DIR / f"tts_{uuid.uuid4().hex}.wav"
     eng = pyttsx3.init()
-    for v in eng.getProperty("voices"):
-        if any(n in v.name.lower() for n in ("zira", "haruka", "ayumi", "female")):
-            eng.setProperty("voice", v.id)
-            break
+    from .config import Config
+    from .language import LANGUAGES
+    want = LANGUAGES.get(getattr(Config.load(), "language", "auto"), ("", "", "", "", ()))[4]
+    voices = list(eng.getProperty("voices"))
+    pick = next((v for v in voices if want and any(w in (v.name + " " + " ".join(map(str, getattr(v, "languages", []) or []))).lower()
+                                                   for w in want)), None)
+    pick = pick or next((v for v in voices if any(n in v.name.lower() for n in ("zira", "haruka", "ayumi", "female"))), None)
+    if pick is not None:
+        eng.setProperty("voice", pick.id)
     eng.setProperty("rate", 185)
     eng.save_to_file(text, str(path))
     eng.runAndWait()

@@ -134,6 +134,11 @@ class WaifuApp(QObject):
         from .emotion_iq import EmotionIQ
         from .tricks import Tricks
         self.iq = EmotionIQ(APP_DIR / "user_mood.json")
+        # her language: lines translated earlier are loaded straight away
+        from . import reactions as _reactions
+        from .language import load_translation
+        if self.cfg.language not in ("", "auto", "en", "singlish"):
+            _reactions.TRANSLATED.update(load_translation(self.cfg.language))
         from .hide_seek import HideAndSeek
         self.hide = HideAndSeek(self.character, self)
         self.hide.found.connect(self._on_hide_found)
@@ -166,6 +171,8 @@ class WaifuApp(QObject):
                                      self._quip(f"cute_{name}", "happy", chance=0.85)))
         c.knocked.connect(lambda: (setattr(self, "_last_quip", 0.0), self._quip("knocked", "hurt")))
         c.got_up.connect(lambda: (setattr(self, "_last_quip", 0.0), self._quip("get_up", "pout")))
+        c.sat_tired.connect(lambda: self._quip("sit_tired", "sleepy", chance=0.6))
+        c.stood_up.connect(lambda: self._quip("stand_rested", "happy", chance=0.4))
         c.broke_free.connect(lambda: (self.emotion.released(), setattr(self, "_last_quip", 0.0),
                                       self._quip("broke_free", "playful")))
         c.dropped.connect(self._on_drop)
@@ -210,6 +217,9 @@ class WaifuApp(QObject):
         self.singer.line.connect(lambda t: (self.bubble.follow(c.head_anchor()), self.bubble.say(t, 9)))
         c.sick.connect(self._on_sick)
         self.music.beat.connect(lambda s: c.set_music(self.music.playing, s) if self.music.playing else None)
+        self.music.level.connect(self._on_sound_level)
+        self._sound_avg = 0.0
+        self._last_startle = 0.0
         self.music.playing_changed.connect(self._on_music)
         self.music.error.connect(lambda m: log.warning(m))
 
@@ -480,6 +490,58 @@ class WaifuApp(QObject):
         else:
             QTimer.singleShot(300, lambda: (setattr(self, "_last_quip", 0.0), self._quip("puke_after", "pout")))
             QTimer.singleShot(2200, self.play.clean_up)          # she looks at the mess... and cleans it up
+
+    def set_language(self, code: str) -> None:
+        """Switch the language she speaks: her AI, her voice, and her own lines (translated once, then saved)."""
+        from . import reactions as _reactions
+        from .language import LANGUAGES, has_offline_voice, load_translation, translate_lines
+        label, _name, voice, pitch, _words = LANGUAGES[code]
+        self.cfg.language = code
+        _reactions.TRANSLATED.clear()
+        if voice:                                     # a neural voice that speaks this language
+            self.cfg.tts_engine, self.cfg.tts_voice, self.cfg.tts_pitch = "edge", voice, pitch
+        elif code in ("en", "singlish", "auto") and self.cfg.voice_preset in VOICE_PRESETS:
+            _l, v, r, pch = VOICE_PRESETS[self.cfg.voice_preset]
+            self.cfg.tts_voice, self.cfg.tts_rate, self.cfg.tts_pitch = v, r, pch
+        elif code in ("en", "singlish", "auto"):
+            self.cfg.tts_voice, self.cfg.tts_pitch = "en-US-AnaNeural", "+25Hz"
+        self.cfg.save()
+        self.speaker.stop()
+        if code in ("auto", "en", "singlish"):
+            self.say({"singlish": "Hari! Dan mama Singlish walin kathaa karannam~",
+                      "auto": "Okay! I'll answer in whatever language you use~"}.get(code, "Okay! English it is~"), "happy")
+            return
+        done = load_translation(code)
+        _reactions.TRANSLATED.update(done)
+        if not self._has_brain():
+            self.say(f"{label}! My AI will reply in it. To translate my little lines too, give me a brain first~", "happy")
+        elif len(done) < len(_reactions.LINES):
+            self.say(f"{label}! Let me learn my words... (translating once, then I'll remember)", "thinking")
+            n = len(_reactions.LINES)
+
+            def work():
+                return translate_lines(code, _reactions.LINES,
+                                       lambda sys_, user: self.brain.complete(sys_, user, json_out=True, temperature=0.3))
+
+            def finished(lines):
+                if self.cfg.language == code:
+                    _reactions.TRANSLATED.update(lines or {})
+                    self.say(_reactions.line("pose_ok") + f" ({len(lines or {})}/{n})", "happy")
+            from .workers import run_async
+            run_async(work, finished, lambda e: self.say("I couldn't finish learning the words... I'll try again later.", "sad"))
+        else:
+            self.say(_reactions.line("pose_ok"), "happy")
+        # offline (when the internet is down) she uses a Windows voice: offer to download one for this language
+        if voice and not has_offline_voice(code):
+            from PySide6.QtCore import QUrl
+            from PySide6.QtGui import QDesktopServices
+            from PySide6.QtWidgets import QMessageBox
+            if QMessageBox.question(None, "Offline voice",
+                                    f"She'll speak {label.split('  ')[-1]} with an online voice.\n\n"
+                                    "For when you're offline, Windows can download a voice for this language "
+                                    "(Settings → Time & language → Speech → Add voices). Open that page now?") \
+                    == QMessageBox.StandardButton.Yes:
+                QDesktopServices.openUrl(QUrl("ms-settings:speech"))
 
     def set_voice(self, key: str) -> None:
         _label, voice, rate, pitch = VOICE_PRESETS[key]
@@ -868,6 +930,27 @@ class WaifuApp(QObject):
         self._last_quip = 0.0
         self._quip("found_" + how, "excited" if how == "boo" else "happy")
         self.learner.reward(0.3)
+
+    def _on_sound_level(self, level: float) -> None:
+        """A sudden loud bang out of quiet makes her jump."""
+        avg = self._sound_avg
+        self._sound_avg = avg * 0.9 + level * 0.1
+        now = time.monotonic()
+        if level > 0.6 and level > avg * 4 + 0.15 and now - self._last_startle > 45                 and self.emotion.state != SLEEPING and not self.music.playing:
+            self._last_startle = now
+            c = self.character
+            c.feel("fear", 0.9)
+            c.jump(0.6)
+            if hasattr(c.sprites, "start_gesture"):
+                c.sprites.start_gesture("shy_hands")
+            self._last_quip = 0.0
+            self._quip("startle", "surprised")
+        elif level > 0.6 and self.emotion.state == SLEEPING and level > avg * 4 + 0.15 and now - self._last_startle > 45:
+            self._last_startle = now
+            self.emotion.wake(gentle=False)                # a loud noise wakes her up with a start
+            self.character.feel("surprise", 0.9)
+            self._last_quip = 0.0
+            self._quip("startle_awake", "surprised")
 
     def _feelings_note(self) -> str:
         note = self.iq.guidance(self.cfg.user_name or "they")
@@ -1394,6 +1477,12 @@ class WaifuApp(QObject):
             a = QAction("🎀 " + lbl, sing, checkable=True, checked=self.cfg.voice_preset == key)
             a.triggered.connect(lambda _=False, k=key: self.set_voice(k))
             sing.addAction(a)
+        from .language import LANGUAGES
+        lang = m.addMenu("🌐 Language")
+        for code, (lbl, *_r) in LANGUAGES.items():
+            a = QAction(lbl, lang, checkable=True, checked=(self.cfg.language or "auto") == code)
+            a.triggered.connect(lambda _=False, c=code: self.set_language(c))
+            lang.addAction(a)
         care = m.addMenu("🩺 Care & reminders")
         care.addAction("⏰ Add a reminder…", self.add_reminder_dialog)
         for r in sorted(self.cfg.reminders, key=lambda r: r["at"])[:10]:

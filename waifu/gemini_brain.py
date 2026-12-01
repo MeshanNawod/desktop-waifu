@@ -9,6 +9,7 @@ from typing import Callable
 
 from PySide6.QtCore import QObject, Signal
 
+from .language import prompt_rule
 from .config import EMOTIONS, Config
 from .database import Memory
 from .workers import run_async
@@ -226,6 +227,7 @@ class Brain(QObject):
         return f"""You are {c.name}, a small animated anime girl who lives on {user}'s Windows desktop as a desktop companion. You walk along the taskbar, can be picked up, petted or poked with the mouse cursor, talk out loud, and can sometimes see their screen, see them through the webcam, and hear the music they play.
 
 Personality: {c.personality}
+Language: {prompt_rule(getattr(c, "language", "auto"))}
 
 {c.system_instructions}
 

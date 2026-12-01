@@ -86,6 +86,8 @@ class CharacterWindow(QWidget):
     knocked = Signal()               # a hard hit knocked her over
     cute = Signal(str)               # she did something cute (jump, twirl, nya, heart, kiss, wave)
     got_up = Signal()                # ...and she's back on her feet
+    sat_tired = Signal()             # tired of standing: she sat down to rest
+    stood_up = Signal()              # rested: she got up again
     held_done = Signal(str)          # she put down the pet / toy she was hugging
     sick = Signal(str)               # shaken too hard: "queasy", "puke", "better"
     dropped = Signal(float)          # impact speed
@@ -158,6 +160,8 @@ class CharacterWindow(QWidget):
         self._jump_prep: tuple[float, float] | None = None
         # drives that motivate what she does (0..1)
         self.energy = 1.0            # drains while awake, recovers sitting / sleeping
+        self.legs = 0.0              # leg tiredness from standing: she sits down to rest, then gets up again
+        self.sat_down = 0.0          # when she last sat down by herself
         self.boredom = 0.2           # grows when nothing happens; activities satisfy it
         self.social = 0.0            # grows when you ignore her; your attention satisfies it
         self._pleased_at = 0.0       # you were just sweet to her (a cute burst may follow)
@@ -331,6 +335,28 @@ class CharacterWindow(QWidget):
             return
         if self.energy < 0.3:                      # tired: sits down for a good while
             self._set_state(SIT, duration=random.uniform(60, 150))
+            return
+        if self.state == SIT and not self.user_pose:
+            # rested: she gets up. Sometimes a big stretch first, then she walks off somewhere
+            self.legs = 0.0
+            if hasattr(self.sprites, "start_gesture") and random.random() < 0.5:
+                self.sprites.start_gesture("stretch")
+            self.stood_up.emit()
+            if random.random() < 0.7:
+                step = random.uniform(120, 300)
+                d = random.choice((-1, 1))
+                self.target_x = max(left, min(right, self.px + d * step))
+                if abs(self.target_x - self.px) > 40:
+                    self.ctx.facing_left = self.target_x < self.px
+                    self._set_state(WALK, duration=20)
+                    return
+            self._set_state(IDLE, duration=random.uniform(10, 20))
+            return
+        if self.legs > 1.0:                        # been standing a long time: tired legs, she sits to rest
+            self.legs = 0.0
+            self.sat_down = now
+            self._set_state(SIT, duration=random.uniform(45, 120))
+            self.sat_tired.emit()
             return
         r = random.random()
         wander = 0.12 + 0.3 * self.boredom * (0.5 + a)
@@ -697,8 +723,12 @@ class CharacterWindow(QWidget):
         idle_for = time.monotonic() - self.last_interaction
         if self.state in (SIT, SLEEP):
             self.energy = min(1.0, self.energy + dt / (240 if self.state == SIT else 120))
+            self.legs = max(0.0, self.legs - dt / 40)
         else:
             self.energy = max(0.0, self.energy - dt / 2700)
+            # standing / walking tires her legs: after ~4-7 minutes she wants to sit (faster when low on energy)
+            if self.state in (IDLE, WALK, REACT, PET) and not self.user_pose:
+                self.legs += dt / (random.uniform(240, 420) * (0.6 + 0.4 * self.energy))
         if idle_for > 45 and not self.ctx.music and not self.talking and not getattr(self, "in_activity", False):
             self.boredom = min(1.0, self.boredom + dt / 200)
         elif getattr(self, "in_activity", False) or self.ctx.music:

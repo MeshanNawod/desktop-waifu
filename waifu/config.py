@@ -124,6 +124,7 @@ class Config:
     sing_randomly: bool = True             # she hums / sings to herself now and then
     sing_minutes: float = 6.0              # about how often
     voice_preset: str = ""                 # anime_cute | anime_jp | anime_nanami | anime_genki | soft
+    language: str = "auto"                 # what she speaks: auto (same as you) | en | si | singlish | ta | ja ...
 
     def can(self, what: str) -> bool:
         """May she use this source of your data? what: screen | titles | webcam | mic | music | music_audio |

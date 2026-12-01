@@ -142,6 +142,10 @@ LINES: dict[str, list[str]] = {
     "gift_ball": ["Hehe, catch!", "Back to you~!", "Hya! Nice pass!"],
     "her_hugs": ["Teddy time~ *squeeze*", "I just needed a hug."],
     "her_cuddles": ["Come here, you~ *cuddle*", "Snuggle time! You're so warm~", "Who's the cutest? You are!"],
+    "sit_tired": ["Phew... my legs are tired. I'll sit a bit~", "*plop* Standing all day is hard work...", "Just a little rest..."],
+    "stand_rested": ["Okay! All rested~", "Hup! Let's go for a little walk.", "Mmm~ *stretch* much better!"],
+    "startle": ["Kyaa?! W-what was that?!", "Eek! That scared me!", "Hyah! Don't do that... my heart!"],
+    "startle_awake": ["Huh?! Wh-what?! I'm awake!", "Eep! ...was that a noise?", "Wah! I fell asleep... what was that?"],
     "lift_head": ["Ow ow ow! Not by my head!", "Itai! My head isn't a handle!", "Put me down! That hurts!"],
     "lift_waist": ["W-whoa! You're carrying me?!", "Eh?! S-so high... don't drop me~", "Hehe... this is kind of nice"],
     "hand_walk": ["Let's go together~", "Hand in hand! Where are we going?", "Ehehe, don't let go~"],
@@ -242,7 +246,12 @@ LINES: dict[str, list[str]] = {
 }
 
 
+TRANSLATED: dict[str, list[str]] = {}     # her lines in your chosen language (see language.py)
+
+
 def line(key: str) -> str:
+    if key in TRANSLATED:
+        return random.choice(TRANSLATED[key])
     if key in LINES:
         return random.choice(LINES[key])
     base = key.split("_")[0]

@@ -56,7 +56,7 @@ def _rz(d): return q_axis((0, 0, 1), d)
 GESTURE_LEN = {"nya": 2.4, "heart": 2.6, "kiss": 2.0, "wave_l": 2.4, "wave_r": 2.4, "stretch": 3.2, "look_around": 3.4, "hands_behind": 4.5,
                "hair_touch": 2.6, "highfive_l": 1.6, "highfive_r": 1.6, "explain": 2.2, "cheer": 2.0,
                "shy_hands": 4.0, "throw_l": 1.3, "throw_r": 1.3, "point_l": 2.6, "point_r": 2.6,
-               "count": 6.0, "beckon": 2.8, "drum": 3.2}
+               "count": 6.0, "beckon": 2.8, "drum": 3.2, "scratch_nose": 2.2, "fix_hair": 3.4, "rub_eyes": 2.6}
 FINGER_NAMES = ("Thumb", "Index", "Middle", "Ring", "Little")
 
 
@@ -97,7 +97,7 @@ def _aim(x: float, y: float, z: float):
 
 def _finger_gesture(name: str, gt: float) -> dict:
     """Gestures that use single fingers. Built for the left hand, mirrored for the right."""
-    right = name.endswith("_r") or name in ("count", "beckon", "drum")
+    right = name.endswith("_r") or name in ("count", "beckon", "drum", "scratch_nose")
     if name.startswith("throw"):
         wind = {"leftUpperArm": _aim(0.45, 0.65, -0.6), "leftLowerArm": _ry(-115), "leftHand": _rz(-20),
                 "spine": _ry(16), "chest": _ry(8)}
@@ -128,6 +128,25 @@ def _finger_gesture(name: str, gt: float) -> dict:
         P = {"leftUpperArm": _aim(0.35, -0.8, 0.5), "leftLowerArm": _ry(-80), "leftHand": _rx(90),
              "head": _rz(-8)}
         P.update(_fingers(1, {"Thumb": 30, "Index": 10 + 70 * w, "Middle": 80, "Ring": 85, "Little": 88}))
+    elif name == "scratch_nose":     # a quick little scratch of her nose with one finger
+        w = math.sin(gt * 18) * 0.5 + 0.5
+        P = {"leftUpperArm": _aim(0.32, -0.28, 0.9), "leftLowerArm": _ry(-148), "leftHand": _rz(10 + 12 * w),
+             "head": q_mul(_rx(6), _rz(-4))}
+        P.update(_fingers(1, {"Thumb": 45, "Index": 15 + 25 * w, "Middle": 80, "Ring": 85, "Little": 88}))
+    elif name == "fix_hair":         # both hands up behind her head, tidying her bun / hair tie
+        w = math.sin(gt * 5)
+        P = {"leftUpperArm": _aim(0.75, 0.62, -0.22), "leftLowerArm": q_mul(_rz(95), _ry(-40)), "leftHand": _rz(-20 + 10 * w),
+             "head": q_mul(_rx(10), _rz(3 * w)), "chest": _rx(-4)}
+        P.update(_fingers(1, {"Thumb": 30, "Index": 35 + 15 * w, "Middle": 40 + 15 * w, "Ring": 45, "Little": 50}))
+        P.update({k: v for k, v in _mirror({b: q for b, q in P.items() if b.startswith("left")}).items()})
+        return P
+    elif name == "rub_eyes":         # sleepy: rubs her eyes with the backs of her fingers
+        w = math.sin(gt * 9) * 0.5 + 0.5
+        P = {"leftUpperArm": _aim(0.3, -0.22, 0.93), "leftLowerArm": _ry(-152), "leftHand": _rz(15 * w),
+             "head": _rx(8)}
+        P.update(_fingers(1, {"Thumb": 40, "Index": 45, "Middle": 50, "Ring": 55, "Little": 60}))
+        P.update({k: v for k, v in _mirror({b: q for b, q in P.items() if b.startswith("left")}).items()})
+        return P
     elif name == "drum":             # drums her fingers, little to index, like she's thinking
         P = {"leftUpperArm": _aim(0.3, -0.88, 0.37), "leftLowerArm": _ry(-85), "leftHand": _rz(-10),
              "head": q_mul(_rz(-5), _rx(5))}
@@ -143,7 +162,7 @@ def _finger_gesture(name: str, gt: float) -> dict:
 
 def gesture_pose(name: str, gt: float) -> dict[str, np.ndarray]:
     w = math.sin(gt * 11)
-    if name.startswith(("throw", "point")) or name in ("count", "beckon", "drum"):
+    if name.startswith(("throw", "point")) or name in ("count", "beckon", "drum", "scratch_nose", "fix_hair", "rub_eyes"):
         return _finger_gesture(name, gt)
     if name == "nya":          # cat paws beside her face, head tilted: "Nya~"
         P = _arm_pair(-70, -60, -60, -150, 30)
@@ -621,14 +640,16 @@ def gesture_for(face: str, emotion: str) -> str:
     if face == "blush" or emotion == "shy":
         return random.choice(["shy_hands", "hair_touch"])
     if face == "teasing_smirk" or emotion == "playful":
-        return random.choice(["hair_touch", "wave_l", "look_around"])
+        return random.choice(["hair_touch", "fix_hair", "look_around", "drum"])
     if face == "beaming" or emotion in ("happy", "excited"):
-        return random.choice(["cheer", "wave_r", "look_around"])
+        return random.choice(["look_around", "hair_touch", "fix_hair"])
     if face in ("sorrowful", "pout") or emotion in ("sad", "hurt", "angry"):
-        return "hands_behind"
+        return random.choice(["hands_behind", "hands_behind", "scratch_nose"])
     if emotion == "sleepy":
-        return "stretch"
-    return random.choice(["look_around", "hands_behind", "stretch", "hair_touch"])
+        return random.choice(["rub_eyes", "rub_eyes", "stretch"])
+    # little things people do without thinking
+    return random.choice(["look_around", "hands_behind", "stretch", "hair_touch", "scratch_nose", "fix_hair",
+                          "drum", "look_around"])
 
 
 class VrmCharacter:
@@ -936,10 +957,15 @@ class VrmCharacter:
 
     def _arm_ik(self, side: str, pt: QPointF):
         """(upper arm, lower arm) rotations that put her wrist at the screen point pt (canonical frame)."""
+        return self._arm_ik_world(side, self._screen_to_body_plane(pt))
+
+    def _arm_ik_world(self, side: str, T):
+        """(upper arm, lower arm) rotations that put her wrist at world point T."""
         m, W = self.m, self._W
+        if W is None or T is None:
+            return None
         S, E, H = (m.bone_pos(W, f"{side}{b}") for b in ("UpperArm", "LowerArm", "Hand"))
-        T = self._screen_to_body_plane(pt)
-        if S is None or E is None or H is None or T is None:
+        if S is None or E is None or H is None:
             return None
         r0 = m.rest_world
         L1 = float(np.linalg.norm(m.bone_pos(r0, f"{side}LowerArm") - m.bone_pos(r0, f"{side}UpperArm")))
@@ -1503,6 +1529,32 @@ class VrmCharacter:
         # gestures (blend in/out smoothly)
         if self.gesture and state in (IDLE, REACT, PET, SIT):
             self._blend_gesture(P)
+            self._face_touch_ik(P)
+
+    def _face_touch_ik(self, P: dict) -> None:
+        """Scratch her nose / rub her eyes / fix her hair: the wrist goes exactly to that spot (IK)."""
+        g = self.gesture
+        if g not in ("scratch_nose", "rub_eyes", "fix_hair") or self._W is None:
+            return
+        length = GESTURE_LEN.get(g, 2.0)
+        env = max(0.0, min(1.0, self.gesture_t / 0.45, (length - self.gesture_t) / 0.45))
+        env = env * env * (3 - 2 * env)
+        t = self.gesture_t
+        if g == "scratch_nose":
+            spots = {"right": (0.01, -0.105 + 0.006 * math.sin(t * 18), 0.12)}   # wrist below: finger at her nose
+        elif g == "rub_eyes":
+            w = 0.008 * math.sin(t * 9)
+            spots = {"left": (0.05 + w, -0.1, 0.11), "right": (-0.05 - w, -0.1, 0.11)}
+        else:   # fix_hair: both hands behind her head, at her hair tie
+            w = 0.01 * math.sin(t * 5)
+            spots = {"left": (0.075, 0.03 + w, -0.07), "right": (-0.075, 0.03 - w, -0.07)}
+        for side, v in spots.items():
+            ik = self._arm_ik_world(side, self._head_point(v))
+            if ik is None:
+                continue
+            up, low = ik
+            P[f"{side}UpperArm"] = q_slerp(P.get(f"{side}UpperArm", IDENTITY_Q), up, env)
+            P[f"{side}LowerArm"] = q_slerp(P.get(f"{side}LowerArm", IDENTITY_Q), low, env)
 
     def _blend_gesture(self, P: dict) -> None:
         if True:
@@ -1533,7 +1585,7 @@ class VrmCharacter:
             self.gesture_t += dt
             if self.gesture_t >= GESTURE_LEN.get(self.gesture, 2.0) or state in (DRAG, FALL, WALK, SLEEP):
                 self.gesture = None
-                self._next_gesture = random.uniform(28, 60)
+                self._next_gesture = random.uniform(40, 90)     # fidgets now and then, not all the time
             return
         # eye saccades: tiny quick jumps of the gaze, like real eyes
         self._next_saccade -= dt
