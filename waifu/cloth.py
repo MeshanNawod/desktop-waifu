@@ -25,6 +25,7 @@ class ClothSim:
         self.vel = np.zeros(3)
         self.flutter = flutter
         self.t = 0.0
+        self.pull: np.ndarray | None = None     # you're holding the hem: it follows your cursor (world offset, m)
 
     def kick(self, v) -> None:
         self.vel += np.asarray(v, float) * self.h
@@ -48,6 +49,9 @@ class ClothSim:
             h = dt / steps
             self.vel += force * h
             self.off += self.vel * h
+        if self.pull is not None:                # held: the cloth goes where your hand pulls it
+            self.off += (self.pull - self.off) * min(1.0, dt * 14.0)
+            self.vel *= 0.5
         lim = 0.09 * self.h
         n = float(np.linalg.norm(self.off))
         if n > lim:

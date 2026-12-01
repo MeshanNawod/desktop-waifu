@@ -951,6 +951,9 @@ class CharacterWindow(QWidget):
                 self._do_hand_walk(gp)
                 return
             mode = self.gestures.move(gp)
+            if mode == "lift" and self._press_zone.startswith("hand") and not self._dragging \
+                    and self._over_me(gp):
+                mode = "move"          # moving her hand around on her own body: place it, don't pick her up
             if mode in ("move", "pull") and not self._dragging:
                 # you're moving THIS part of her: head tilts, arm / leg follows, hair is pulled, body leans
                 self._manipulating = True
@@ -1013,7 +1016,12 @@ class CharacterWindow(QWidget):
         if not self._press_zone.startswith("hand") or self._dragging or                 self.state in (DRAG, FALL, KNOCK, SLEEP) or self.sulking:
             return False
         d = gp - self._press_global
-        return abs(d.x()) > 45 and abs(d.y()) < abs(d.x()) * 0.6 and d.y() > -60
+        return abs(d.x()) > 45 and abs(d.y()) < abs(d.x()) * 0.6 and d.y() > -60 and not self._over_me(gp)
+
+    def _over_me(self, gp: QPointF) -> bool:
+        """Is this screen point on her (not on the transparent part of her window)?"""
+        f = getattr(self.sprites, "_over_body", None)
+        return bool(f and f(QPointF(self.mapFromGlobal(gp.toPoint()))))
 
     def _do_hand_walk(self, gp: QPointF) -> None:
         if not self._hand_walk:

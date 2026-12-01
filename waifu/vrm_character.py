@@ -695,6 +695,7 @@ class VrmCharacter:
                        "tears": 0.0, "steam": 0.0, "puni": 0.0}
         self.lean_sign = 1.0
         self._tug_hand: tuple[str, QPointF] | None = None
+        self._hand_keep = 0.0                   # time until a hand you placed on her body goes back
         self._pinned: list = []
         self._press_local = QPointF()
         self._W = None
@@ -808,6 +809,13 @@ class VrmCharacter:
             return "hair_l" if lx > hx else "hair_r"
         if near:
             return "skirt"
+        if self.cloth is not None:
+            hips, knee = self.m.bone_pos(self._W, "hips"), self.m.bone_pos(self._W, "leftLowerLeg")
+            if hips is not None and knee is not None:
+                hx, hy2 = self.project(hips)
+                _, ky = self.project(knee)
+                if hy2 - 0.04 * self.k * self.ppm < ly < ky + 0.02 * self.k * self.ppm and                         abs(lx - hx) < 0.17 * self.k * self.ppm:
+                    return "skirt"
         return "body"
 
     # ------------------------------------------------------------------ interaction
@@ -907,17 +915,88 @@ class VrmCharacter:
             joints = list(self.springs.joints)
             self.springs.kick(joints, self._canon((side * 0.03, 0.03, 0.0)))
 
+    def _screen_to_body_plane(self, pt: QPointF) -> np.ndarray | None:
+        """Screen point -> world point on a plane just in front of her body (where a hand would rest on it)."""
+        ch = self.m.bone_pos(self._W, "chest") if self._W is not None else None
+        if ch is None:
+            return None
+        front = ch + self._canon((0.0, 0.0, 0.09))
+        clip = self._vp @ np.append(front, 1.0)
+        ndc = np.array([pt.x() / self.W * 2 - 1, 1 - pt.y() / self.H * 2, clip[2] / clip[3], 1.0])
+        w = np.linalg.inv(self._vp) @ ndc
+        return w[:3] / w[3]
+
+    def _over_body(self, pt: QPointF) -> bool:
+        img = self._frame
+        if img is None:
+            return False
+        d = img.devicePixelRatio()
+        x, y = int(pt.x() * d), int(pt.y() * d)
+        return 0 <= x < img.width() and 0 <= y < img.height() and img.pixelColor(x, y).alpha() >= 20
+
+    def _arm_ik(self, side: str, pt: QPointF):
+        """(upper arm, lower arm) rotations that put her wrist at the screen point pt (canonical frame)."""
+        m, W = self.m, self._W
+        S, E, H = (m.bone_pos(W, f"{side}{b}") for b in ("UpperArm", "LowerArm", "Hand"))
+        T = self._screen_to_body_plane(pt)
+        if S is None or E is None or H is None or T is None:
+            return None
+        r0 = m.rest_world
+        L1 = float(np.linalg.norm(m.bone_pos(r0, f"{side}LowerArm") - m.bone_pos(r0, f"{side}UpperArm")))
+        L2 = float(np.linalg.norm(m.bone_pos(r0, f"{side}Hand") - m.bone_pos(r0, f"{side}LowerArm")))
+        inv = q_inv(self._root_rot)
+        s_c = q_rotate(inv, S)
+        t_c = q_rotate(inv, T)
+        dvec = t_c - s_c
+        dist = float(np.linalg.norm(dvec))
+        if dist < 1e-6:
+            return None
+        dist_c = min(max(dist, abs(L1 - L2) + 1e-3), (L1 + L2) * 0.999)
+        dh = dvec / dist
+        a = (L1 * L1 - L2 * L2 + dist_c * dist_c) / (2 * dist_c)
+        h = math.sqrt(max(0.0, L1 * L1 - a * a))
+        sx = 1.0 if side == "left" else -1.0
+        pole = np.array([sx * 0.35, -1.0, -0.45])          # elbows point down, out and a little back
+        pole = pole - dh * float(pole @ dh)
+        pole = pole / (np.linalg.norm(pole) or 1.0)
+        elbow = s_c + dh * a + pole * h
+        wrist = s_c + dh * dist_c
+        u = normalize(elbow - s_c)
+        v = normalize(wrist - elbow)
+        rest = np.array([sx, 0.0, 0.0])
+        q_up = q_from_vectors(rest, u)
+        v_local = q_rotate(q_inv(q_up), v)
+        q_low = q_from_vectors(rest, v_local)
+        return q_up, q_low
+
     def tug(self, zone: str, delta: QPointF | None) -> None:
         if zone in ("hand_l", "hand_r"):
-            self._tug_hand = None if delta is None else (zone, self._press_local + delta)
-            if delta is not None:
-                self.timers["blush"] = max(self.timers["blush"], 1.0)
+            if delta is None:
+                # let go over her own body: the hand stays where you put it for a while (on her chest, cheek, head...)
+                if self._tug_hand and self._over_body(self._tug_hand[1]):
+                    self._hand_keep = self.t + 7.0
+                    self.timers["blush"] = max(self.timers["blush"], 3.0)
+                else:
+                    self._tug_hand = None
+                return
+            self._hand_keep = 0.0
+            self._tug_hand = (zone, self._press_local + delta)
+            self.timers["blush"] = max(self.timers["blush"], 1.0)
             return
         if delta is None:
             for j in self._pinned:
                 j.pin = None
             self._pinned = []
+            if self.cloth is not None:
+                self.cloth.pull = None           # let go of her clothes: they swing back
+                self.cloth.kick(np.zeros(3))
             return
+        if zone == "skirt" and self.cloth is not None:
+            # the procedural tunic / skirt: the hem follows your pull (it can't be lifted up, only out and down)
+            d = np.array([delta.x(), -delta.y(), 0.0]) / self.ppm
+            d[1] = min(d[1], 0.0)
+            d[2] = abs(delta.x()) / self.ppm * 0.4
+            self.cloth.pull = d * 0.8
         if not self._pinned:
             p = self._press_local
             radius = 110 if zone.startswith("hair") else 45
@@ -1138,18 +1217,17 @@ class VrmCharacter:
             for side in ("left", "right"):
                 hand_shape(P, side, "soft", t)
 
-        # holding a hand: the arm reaches toward the cursor
+        # holding a hand: the arm follows your cursor. 2-bone IK (shoulder, elbow, wrist) so the elbow bends
+        # naturally and you can put her hand anywhere: on her chest, her cheek, her head...
+        if self._tug_hand and self._W is not None:
+            if self._hand_keep and self.t > self._hand_keep:
+                self._tug_hand, self._hand_keep = None, 0.0
         if self._tug_hand and self._W is not None:
             zone, pt = self._tug_hand
             side = "left" if zone == "hand_l" else "right"
-            sh = self.m.bone_pos(self._W, f"{side}UpperArm")
-            if sh is not None:
-                sx, sy = self.project(sh)
-                d_world = np.array([pt.x() - sx, -(pt.y() - sy), 0.4 * self.ppm * self.k])
-                d = q_rotate(q_inv(self._root_rot), normalize(d_world))   # back to canonical frame
-                rest_dir = np.array([1.0 if side == "left" else -1.0, 0, 0])
-                P[f"{side}UpperArm"] = q_from_vectors(rest_dir, d)
-                P[f"{side}LowerArm"] = _ry(-8 if side == "left" else 8)
+            ik = self._arm_ik(side, pt)
+            if ik is not None:
+                P[f"{side}UpperArm"], P[f"{side}LowerArm"] = ik
         return P, hip
 
     # ------------------------------------------------------------------ cute accessories (variants)
@@ -1300,7 +1378,9 @@ class VrmCharacter:
             return None
         return {"hip_y": hip[1] - 0.02 * self.k, "length": max(0.1, hip[1] - knee[1]),
                 "uLegL0": parts[0], "uLegL1": parts[1], "uLegR0": parts[2], "uLegR1": parts[3],
-                "offset": self.cloth.off, "flutter": self.cloth.flutter, "time": self.t,
+                # while you hold her clothes the pull shows clearly, even on a short tunic over her legs
+                "offset": self.cloth.off * (2.4 if self.cloth.pull is not None else 1.0),
+                "flutter": self.cloth.flutter, "time": self.t,
                 "leg_radius": self._cloth_leg_r}
 
     def _update_squish(self, dt: float) -> None:

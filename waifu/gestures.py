@@ -23,7 +23,7 @@ HOLD = HARD   # backwards-compatible name
 LIMBS = {"hand_l", "hand_r", "hand_face", "hand_low", "leg_l", "leg_r"}
 LIMB_ALIAS = {"hand_face": "hand_l", "hand_low": "hand_r"}
 # dragging these pulls them (hair / cloth springs follow the cursor); they never lift her
-PULL_ZONES = {"hair_l", "hair_r", "hair", "scarf"}
+PULL_ZONES = {"hair_l", "hair_r", "hair", "scarf", "skirt"}
 # dragging the face / head moves her head; it never lifts her
 FACE_ZONES = {"head", "eye_l", "eye_r", "nose", "mouth", "cheek_l", "cheek_r"}
 STROKE_ZONES = set()   # (kept for compatibility: stroking is done by hovering / double click)
