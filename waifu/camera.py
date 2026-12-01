@@ -1,6 +1,7 @@
 """Webcam awareness: local face/presence detection + on-demand snapshots for Gemini vision.
 
-Only presence (face yes/no) is computed locally, about twice a second. Frames never
+Presence, where your face is and whether you are smiling are worked out locally, a few times a second, so she
+can look at you, smile back and notice when you lean in. Frames never
 leave the PC unless she is asked to look ("look at me", "what is this?") or greets you
 when you come back, and then a single JPEG goes to Gemini.
 """
@@ -15,15 +16,18 @@ from PySide6.QtCore import QObject, Signal
 
 log = logging.getLogger(__name__)
 CASCADE = Path(__file__).resolve().parent.parent / "assets" / "models" / "haarcascade_frontalface_default.xml"
+SMILE = CASCADE.with_name("haarcascade_smile.xml")    # by Oscar Deniz Suarez / M. Castrillon-Santana (BSD licence)
 
 
 class CameraWatcher(QObject):
     presence_changed = Signal(bool)    # True when your face appears, False when you've been gone a while
+    face_moved = Signal(float, float, float)   # face centre x, y (0..1 of the camera image) and width (0..1)
+    smile_changed = Signal(bool)       # you started / stopped smiling
     started = Signal()
     stopped = Signal()
     error = Signal(str)
 
-    def __init__(self, index: int = 0, interval: float = 0.5, absent_after: float = 20.0):
+    def __init__(self, index: int = 0, interval: float = 0.3, absent_after: float = 20.0):
         super().__init__()
         self.index = index
         self.interval = interval
@@ -31,6 +35,8 @@ class CameraWatcher(QObject):
         self.present = False
         self.last_seen = 0.0
         self.faces = 0
+        self.smiling = False
+        self._smiles: list[bool] = []
         self._frame = None
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -68,6 +74,9 @@ class CameraWatcher(QObject):
         cascade = cv2.CascadeClassifier(str(CASCADE)) if CASCADE.exists() and hasattr(cv2, "CascadeClassifier") else None
         if cascade is not None and cascade.empty():
             cascade = None
+        smile = cv2.CascadeClassifier(str(SMILE)) if SMILE.exists() and cascade is not None else None
+        if smile is not None and smile.empty():
+            smile = None
         prev = None
         self.started.emit()
         try:
@@ -84,6 +93,19 @@ class CameraWatcher(QObject):
                     faces = cascade.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=5, minSize=(40, 40))
                     seen = len(faces) > 0
                     self.faces = len(faces)
+                    if seen:
+                        x, y, w, h = max(faces, key=lambda f: f[2] * f[3])     # the closest face
+                        W, H = gray.shape[1], gray.shape[0]
+                        self.face_moved.emit((x + w / 2) / W, (y + h / 2) / H, w / W)
+                        if smile is not None:
+                            roi = gray[y + h // 2: y + h, x: x + w]           # mouth area
+                            s_ = smile.detectMultiScale(roi, scaleFactor=1.6, minNeighbors=20,
+                                                        minSize=(max(8, w // 4), max(5, h // 10)))
+                            self._smiles = (self._smiles + [len(s_) > 0])[-3:]
+                            now_smiling = sum(self._smiles) >= 2              # 2 of the last 3 frames: no flicker
+                            if now_smiling != self.smiling:
+                                self.smiling = now_smiling
+                                self.smile_changed.emit(now_smiling)
                 else:  # fallback: noticeable motion = someone is there
                     seen = prev is not None and float(cv2.absdiff(gray, prev).mean()) > 4.0
                     prev = gray

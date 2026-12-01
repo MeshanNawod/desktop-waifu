@@ -121,6 +121,9 @@ class CharacterWindow(QWidget):
         self._drag_samples: deque[tuple[float, QPointF]] = deque(maxlen=8)
         self._rub = 0.0
         self._last_hover: QPointF | None = None
+        self.user_face = None                  # (x, y, size, time) of your face from the webcam
+        self._last_cursor = None
+        self._cursor_moved_t = 0.0
         self._press_zone: str | None = None
         self._hover_zone: str | None = None
         self._cursor_hist: deque[tuple[float, QPointF]] = deque(maxlen=40)
@@ -133,6 +136,8 @@ class CharacterWindow(QWidget):
         self._manipulating = False
         self._broke_free = False
         self._lift_t = 0.0
+        self._hand_walk = False
+        self.walk_free = False                 # True while she walks past the screen edge (hide and seek)
         self._free_after = 1e9
         self.gestures = GestureListener(self)
         self.gestures.gesture.connect(self._on_gesture)
@@ -472,18 +477,23 @@ class CharacterWindow(QWidget):
                 else:
                     step = self.cfg.walk_speed * self._walk_mul * dt * (-1 if self.ctx.facing_left else 1)
                     self.px += step
+                    edge = not self.walk_free and (self.px <= left or self.px >= right)
                     if (self.ctx.facing_left and self.px <= self.target_x) or \
-                            (not self.ctx.facing_left and self.px >= self.target_x) or \
-                            self.px <= left or self.px >= right:
-                        self.px = max(left, min(right, self.px))
+                            (not self.ctx.facing_left and self.px >= self.target_x) or edge:
+                        if self.walk_free:                    # walking off / back onto the screen
+                            self.px = self.target_x
+                            self.walk_free = False
+                        else:
+                            self.px = max(left, min(right, self.px))
                         self._set_state(IDLE, duration=random.uniform(2, 5))
             elif st == KNOCK:
                 self._update_knock()
             elif st in (PET, REACT) and self.next_action <= 0:
                 self._set_state(IDLE, duration=random.uniform(2, 5))
-            if self.next_action <= 0 and self.state in (IDLE, SIT, WALK):
+            if self.next_action <= 0 and self.state in (IDLE, SIT, WALK) and not self.walk_free:
                 self._decide()
-            self.px = max(left, min(right, self.px))
+            if not self.walk_free:
+                self.px = max(left, min(right, self.px))
 
         # window motion drives hair/scarf/skirt physics
         wvx, wvy = (self.px - self._prev_pos[0]) / dt, (self.py - self._prev_pos[1]) / dt
@@ -497,6 +507,15 @@ class CharacterWindow(QWidget):
                 scr = QGuiApplication.screenAt(self.global_rect().center()) or QGuiApplication.primaryScreen()
                 cur = QPointF(self.mapFromGlobal(scr.availableGeometry().center()))
             near = (cur - QPointF(self.width() / 2, self.height() / 3)).manhattanLength() < 1400
+            # webcam on and the mouse resting: she looks at YOU (your face), not the cursor
+            gcur = QCursor.pos()
+            if gcur != self._last_cursor:
+                self._last_cursor, self._cursor_moved_t = gcur, time.monotonic()
+            face = self.user_face
+            if face and time.monotonic() - face[3] < 2.0 and time.monotonic() - self._cursor_moved_t > 2.5                     and not ctx.pose.startswith("peer_"):
+                fx, fy, _size, _t = face
+                cur = QPointF(self.width() / 2 + (0.5 - fx) * 700, self.height() * 0.22 - (0.45 - fy) * 400)
+                near = True
             self.sprites.look_at(cur if near and self.state != SLEEP else None)
 
         self._frame = self.sprites.render(self.state, ctx, self.devicePixelRatioF())
@@ -928,6 +947,9 @@ class CharacterWindow(QWidget):
                     self._set_state(IDLE, duration=5)
             return
         if self._pressed:
+            if self._hand_walk or self._wants_hand_walk(gp):
+                self._do_hand_walk(gp)
+                return
             mode = self.gestures.move(gp)
             if mode in ("move", "pull") and not self._dragging:
                 # you're moving THIS part of her: head tilts, arm / leg follows, hair is pulled, body leans
@@ -985,6 +1007,46 @@ class CharacterWindow(QWidget):
         self._hover_zone = zone
         self._last_hover = e.position()
 
+    # ----------------------------------------------------------------- walking hand in hand
+    def _wants_hand_walk(self, gp: QPointF) -> bool:
+        """Holding her hand and moving sideways (not up) = walk together along the taskbar."""
+        if not self._press_zone.startswith("hand") or self._dragging or                 self.state in (DRAG, FALL, KNOCK, SLEEP) or self.sulking:
+            return False
+        d = gp - self._press_global
+        return abs(d.x()) > 45 and abs(d.y()) < abs(d.x()) * 0.6 and d.y() > -60
+
+    def _do_hand_walk(self, gp: QPointF) -> None:
+        if not self._hand_walk:
+            self._hand_walk = True
+            self.gestures.cancel()
+            self._end_manipulation()
+            if self.user_pose:
+                self.stand_up()
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            self.set_emotion("happy", 8.0)
+            self.touched.emit("hand:walk")
+        # keep her hand under your cursor: she walks beside it, faster when it's far away
+        side = 1 if gp.x() >= self.px + self.width() / 2 else -1
+        goal = gp.x() - side * self.width() * 0.2
+        dist = abs(goal - (self.px + self.width() / 2))
+        self._walk_mul = min(3.0, 1.0 + dist / 180.0)
+        if dist > 12:
+            self.walk_to(goal)
+        if hasattr(self.sprites, "tug"):          # her arm reaches up to your hand
+            hand_y = self.height() * 0.45
+            self.sprites.tug(self._press_zone if self._press_zone in ("hand_l", "hand_r") else "hand_r",
+                             QPointF(0.0, max(-80.0, min(30.0, gp.y() - (self.py + hand_y)))))
+
+    def _end_hand_walk(self) -> None:
+        self._hand_walk = False
+        self._walk_mul = 1.0
+        if hasattr(self.sprites, "tug"):
+            self.sprites.tug(self._press_zone, None)
+        if self.state == WALK:
+            self._set_state(IDLE, duration=3.0)
+        self.setCursor(Qt.CursorShape.ArrowCursor)
+        self.touched.emit("hand:walked")
+
     def _end_manipulation(self) -> None:
         if self._manipulating:
             self._manipulating = False
@@ -1014,9 +1076,14 @@ class CharacterWindow(QWidget):
             self.move(round(self.px), round(self.py))
         else:
             self.ctx.grab_pt = (self._press_local.x(), self._press_local.y())
-        self._set_state(DRAG, emotion="surprised")
+        how = limb or ("head" if zone in ("head", "hair_l", "hair_r", "hair") else
+                       "waist" if zone in ("hips", "body", "skirt", "left", "right") else "body")
+        if how == "waist":                       # lifted gently by the waist: carried, not dangling
+            self.ctx.struggle = 0.05
+            self._free_after = 1e9
+        self._set_state(DRAG, emotion="flustered" if how == "waist" else "hurt" if how == "head" else "surprised")
         self.setCursor(Qt.CursorShape.ClosedHandCursor)
-        self.picked_up.emit(limb or "body")
+        self.picked_up.emit(how)
 
     def _break_free(self) -> None:
         """She wriggles out of your grip and drops (until you let go and grab her again)."""
@@ -1042,6 +1109,10 @@ class CharacterWindow(QWidget):
         if e.button() != Qt.MouseButton.LeftButton or not self._pressed:
             return
         self._pressed = False
+        if self._hand_walk:
+            self._end_hand_walk()
+            self.gestures.release()
+            return
         if hasattr(self.sprites, "squeeze"):
             self.sprites.squeeze(None)                    # boing: the squish springs back
         self.gestures.release()
@@ -1241,7 +1312,8 @@ class CharacterWindow(QWidget):
             QTimer.singleShot(800, lambda: self.jump(0.55))
         elif name == "twirl":
             self.twirl()
-        elif name in ("nya", "heart", "kiss", "wave"):
+        elif name in ("nya", "heart", "kiss", "wave", "count", "beckon", "drum", "throw_l", "throw_r",
+                      "point_l", "point_r"):
             g = "wave_l" if name == "wave" else name
             if hasattr(s, "start_gesture"):
                 self._set_state(IDLE, duration=4.0)

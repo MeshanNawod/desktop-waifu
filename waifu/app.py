@@ -19,6 +19,7 @@ from .attention import AttentionEngine
 from .config import Config
 from .companions import LABELS as COMPANION_LABELS, NAMES as COMPANION_NAMES, PETS, TOYS, Playground
 from .emotion import ANGRY, AWAKE, HAPPY, HURT, LISTENING, SLEEPING, EmotionEngine
+from .tricks import LIST_RE as LIST_TRICKS
 from .poses import HELD as HELD_POSES, parse_command, pop_pose_tag
 from .singing import HUMS, VOICE_PRESETS, Singer
 from .tunes import TuneMemory, analyze_mood, extract_melody
@@ -126,8 +127,22 @@ class WaifuApp(QObject):
         self._last_fatigue_check = 0.0
         # reinforcement learning: what she does by herself adapts to how you react
         self.learner = Learner(APP_DIR / "learning.json")
+        from .screen_light import ScreenLight
+        self.screen_light = ScreenLight(self.cfg, self.character, self)
         self.heart = Heart()                 # how each touch feels: joy, fear, anger, sadness, disgust, surprise, guilt, shame, pride
-        self.brain.recall = lambda text: self.mind.recall(text) + self._learned_text()
+        # emotional intelligence: how you feel, your mood patterns, and how a good friend would respond
+        from .emotion_iq import EmotionIQ
+        from .tricks import Tricks
+        self.iq = EmotionIQ(APP_DIR / "user_mood.json")
+        from .hide_seek import HideAndSeek
+        self.hide = HideAndSeek(self.character, self)
+        self.hide.found.connect(self._on_hide_found)
+        self.hide.hid.connect(lambda how: self._quip("hide_" + how, "playful", chance=0.9))
+        self.tricks = Tricks(APP_DIR / "tricks.json")
+        self._last_smile_quip = 0.0
+        self._last_lean_quip = 0.0
+        self.brain.recall = lambda text: (self.mind.recall(text) + self._learned_text()
+                                          + self._feelings_note())
         self.character.choose_cute = lambda opts: self._choose([f"cute:{o}" for o in opts]).split(":", 1)[1]
         self.brain.on_exchange = self._remember_exchange
         if not self.memory.get("ltm_seeded") and not self.mind.private:
@@ -184,6 +199,8 @@ class WaifuApp(QObject):
         self.mic.error.connect(self.on_error)
 
         self.camera.presence_changed.connect(self._on_presence)
+        self.camera.face_moved.connect(self._on_face)
+        self.camera.smile_changed.connect(self._on_smile)
         self.camera.error.connect(self.on_error)
         self.camera.started.connect(lambda: self._update_status())
         self.camera.stopped.connect(lambda: self._update_status())
@@ -255,6 +272,42 @@ class WaifuApp(QObject):
         self.learner.react_to_text(text)
         self.emotion.apology(text)
         low = text.lower()
+        # how do they feel? she shows it on her face straight away, and her reply takes it into account
+        feeling = self.iq.read(text)
+        self.iq.observe(feeling)
+        face, body = self.iq.reaction(feeling)
+        if face:
+            self.character.set_emotion(face, 6.0)
+        if body and self.emotion.state not in (ANGRY, HURT):
+            if body in ("cheer", "heart") and hasattr(self.character.sprites, "start_gesture"):
+                self.character.sprites.start_gesture(body)
+            elif body in ("hug_self", "clap", "thumbs_up"):
+                self.character.do_pose(body)
+                QTimer.singleShot(5000, lambda: self.character.user_pose == body and self.character.stand_up())
+        # tricks you teach her
+        taught = self.tricks.teach(text)
+        if taught == "unknown":
+            self.say("Hmm, I don't know how to do that yet... try a pose, like \"wave\" or \"jump\"!", "thinking")
+            return
+        if taught:
+            phrase, action = taught
+            self.learner.reward(0.4)
+            self.say(f"Okay! When you say \"{phrase}\", I'll {action.replace('_', ' ')}~ Let me practise!", "excited")
+            QTimer.singleShot(1800, lambda a=action: self.do_command(a, quiet=True))
+            return
+        gone = self.tricks.forget(text)
+        if gone:
+            self.say(f"Okay... I forgot the \"{gone}\" trick.", "neutral")
+            return
+        if LIST_TRICKS.search(text):
+            known = self.tricks.describe()
+            self.say(f"I know: {known}!" if known else "No tricks yet! Teach me: \"when I say hello, wave\".", "happy")
+            return
+        trick = self.tricks.lookup(text)
+        if trick:
+            self.do_command(trick, quiet=True)
+            self.say(random.choice(["Like this?", "Ta-da~!", "I remembered!", "Hehe, I know this one!"]), "happy")
+            return
         m = REMEMBER_RE.match(text)
         if m:
             self.brain.remember(m.group(1).strip())
@@ -467,6 +520,15 @@ class WaifuApp(QObject):
         elif name in ("sing", "hum"):
             self.sing("song" if name == "sing" else "hum")
             return True
+        elif name in ("hide_seek", "vanish"):
+            ok = self.hide.vanish() if name == "vanish" else (self.hide.hide_behind() or self.hide.vanish())
+            if not ok:
+                self.say(line("pose_cant"), "surprised")
+            return True
+        elif name == "throw_ball":
+            if not self.play.throw_at_cursor():
+                self.say(line("pose_cant"), "surprised")
+            return True
         elif name in ("plant", "plant_trees"):
             ok = self.play.plant_trees(3) if name == "plant_trees" else self.play.start_activity("plant", species="flower")
             if not ok:
@@ -518,9 +580,19 @@ class WaifuApp(QObject):
     # ----------------------------------------------------------------- touch & emotions
     def on_touch(self, event: str) -> None:
         self.attention.engaged()
+        if self.hide.active:
+            self.hide.come_out()
         zone, _, kind = event.partition(":")
         if kind == "turn":                      # you rotated her (right-drag)
             self._quip("turned", "surprised", chance=0.5)
+            return
+        if kind in ("walk", "walked"):          # walking hand in hand along the taskbar
+            self.emotion._adjust(1.5, 0.4)
+            self.learner.reward(0.7)
+            self._last_quip = 0.0
+            self._quip("hand_walk" if kind == "walk" else "hand_walked", "happy", chance=0.9)
+            if kind == "walked":
+                self.mind.note("touch", f"{self.cfg.user_name or 'they'} held my hand and we walked together", 0.8)
             return
         group = ZONE_GROUP.get(zone, zone)
         was_asleep = self.emotion.state == SLEEPING
@@ -614,6 +686,18 @@ class WaifuApp(QObject):
             self.emotion._adjust(1.5, 0.2)
             self._quip(what, "happy", chance=0.8)
             return
+        if what == "given":
+            self.emotion._adjust(1.5, 0.3)
+            self.learner.reward(0.6)
+            self._last_quip = 0.0
+            self._quip("given", "happy")
+            return
+        if what in ("throw", "hit_cursor", "missed_cursor"):
+            if what == "hit_cursor":
+                self.character.set_emotion("happy", 3.0)
+            self._last_quip = 0.0 if what != "throw" else self._last_quip
+            self._quip(what, "playful" if what != "missed_cursor" else "pout", chance=1.0 if what != "throw" else 0.6)
+            return
         if what in ("kick", "angry_kick"):
             self._quip(what, "angry" if what == "angry_kick" else "playful", chance=0.5)
             return
@@ -626,8 +710,13 @@ class WaifuApp(QObject):
 
     def _on_pickup(self, limb: str = "body") -> None:
         key = self.emotion.struggle(limb)
+        if limb == "waist":                     # carried gently: flustered, not struggling
+            self.character.set_emotion("flustered", 4.0)
+            self._last_quip = 0.0
+            self._quip(key, "flustered")
+            return
         self.character.set_mood("struggling")
-        self.character.set_emotion("struggling", 4.0)
+        self.character.set_emotion("hurt" if limb == "head" else "struggling", 4.0)
         self._last_quip = 0.0
         self._quip(key, "struggling")
 
@@ -773,6 +862,40 @@ class WaifuApp(QObject):
         self.character.set_emotion("thinking", 30)
         self.brain.ask(prompt + " (If they're showing you an object, identify it and chat about it.)",
                        image=img, image_kind="webcam")
+
+    def _on_hide_found(self, how: str) -> None:
+        self.character.busy = False
+        self._last_quip = 0.0
+        self._quip("found_" + how, "excited" if how == "boo" else "happy")
+        self.learner.reward(0.3)
+
+    def _feelings_note(self) -> str:
+        note = self.iq.guidance(self.cfg.user_name or "they")
+        return "\n" + note if note else ""
+
+    def _on_face(self, x: float, y: float, size: float) -> None:
+        """The webcam sees your face: she looks at you, and gets shy if you lean in close."""
+        self.character.user_face = (x, y, size, time.monotonic())
+        now = time.monotonic()
+        if size > 0.42 and now - self._last_lean_quip > 90 and self.emotion.state != SLEEPING:
+            self._last_lean_quip = now
+            self.character.set_emotion("flustered", 3.0)
+            self._last_quip = 0.0
+            self._quip("lean_in", "flustered", chance=0.8)
+
+    def _on_smile(self, smiling: bool) -> None:
+        """You smiled at her: she smiles back, and it counts as a reward for what she's doing."""
+        if not smiling or self.emotion.state == SLEEPING:
+            return
+        self.iq.smiled()
+        self.learner.reward(0.6)
+        self.emotion._adjust(0.8, 0.2)
+        self.character.set_emotion("happy", 3.5)
+        now = time.monotonic()
+        if now - self._last_smile_quip > 120:
+            self._last_smile_quip = now
+            self._last_quip = 0.0
+            self._quip("you_smiled", "happy", chance=0.7)
 
     def _on_presence(self, present: bool) -> None:
         now = time.monotonic()
@@ -933,6 +1056,9 @@ class WaifuApp(QObject):
             self._check_mental_fatigue(idle)
         if self._life_n % 5 == 0:
             self._care_tick(idle)
+        # now and then, when she's bored and you're around but quiet, she plays hide and seek by herself
+        if self._life_n % 120 == 0 and 30 < idle < 600 and not self.hide.active and not self.chat.isVisible()                 and self.emotion.state not in (SLEEPING, ANGRY, HURT) and random.random() < 0.12:
+            (self.hide.hide_behind() or self.hide.vanish()) if random.random() < 0.6 else self.hide.vanish()
         self._maybe_learn_tune()
         if self.music.playing and time.monotonic() - self._last_mood_t > 40 and self._song_mood:
             self._last_mood_t = time.monotonic()
@@ -1174,6 +1300,12 @@ class WaifuApp(QObject):
         pose.addAction("💖 Heart", lambda: c.do_cute("heart"))
         pose.addAction("💋 Blow a kiss", lambda: c.do_cute("kiss"))
         pose.addAction("👋 Wave", lambda: c.do_cute("wave"))
+        pose.addAction("🔢 Count on her fingers", lambda: self.do_command("count"))
+        pose.addAction("☝ Beckon \"come here~\"", lambda: self.do_command("beckon"))
+        pose.addAction("🥁 Drum her fingers", lambda: self.do_command("drum"))
+        pose.addAction("⚾ Throw the ball at my cursor", lambda: self.do_command("throw_ball"))
+        pose.addAction("🙈 Hide and seek (behind a window)", lambda: self.do_command("hide_seek"))
+        pose.addAction("🚶 Walk off the screen... and come back", lambda: self.do_command("vanish"))
         held = pose.addMenu("🧘 Hold a pose")
         for nm, lbl in (("lie", "🛌 Lie down"), ("kneel", "🙇 Kneel (seiza)"), ("squat", "Squat"), ("bow", "🙇 Bow"),
                         ("hands_up", "🙌 Hands up!"), ("salute", "🫡 Salute"), ("peace", "✌ Peace sign"),
@@ -1305,12 +1437,14 @@ class WaifuApp(QObject):
         priv.addSeparator()
         priv.addAction("🧹 Forget everything about me", lambda: (self.brain.clear_memory(), self.tunes.forget(),
                                                                  self.mind.forget_everything(), self.learner.forget(),
+                                                                 self.iq.forget(), self.tricks.wipe(),
                        self.say("...Okay. Everything's forgotten. Nice to meet you~?", "shy", speak=False)))
         m.addSeparator()
         for label, attr in (("Voice replies", "tts_enabled"), ("Let her see me (webcam)", "webcam_enabled"),
                             ("Listen to music with me", "music_enabled"),
                             ("Glance at screen periodically", "vision_auto"),
-                            ("Wake her by voice while asleep", "wake_by_voice")):
+                            ("Wake her by voice while asleep", "wake_by_voice"),
+                            ("Screen light (your screen's colours light her up)", "screen_light")):
             act = QAction(label, m, checkable=True, checked=getattr(self.cfg, attr))
             act.toggled.connect(lambda on, a=attr: self._toggle(a, on))
             m.addAction(act)

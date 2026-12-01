@@ -255,6 +255,12 @@ class EmotionEngine(QObject):
             self.wake(gentle=False)
         self._flavour("struggling", 3600)
         self.mem.bump("lifted")
+        if limb == "head":
+            self._adjust(-4, -0.5)
+            return "lift_head"
+        if limb == "waist":
+            self._adjust(2, 0.3)
+            return "lift_waist"
         return "struggle_leg" if limb.startswith("leg") else "struggle_hand" if limb.startswith("hand") \
             else "struggle_body"
 

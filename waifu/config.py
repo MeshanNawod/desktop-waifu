@@ -113,6 +113,7 @@ class Config:
     # Privacy
     privacy_mode: bool = False             # master lock: no screen, window titles, webcam, mic or system audio
     allow_screen: bool = True              # screenshots ("look at my screen" + automatic glances)
+    screen_light: bool = True              # the colours on screen beside her light her up (nothing is saved)
     allow_window_titles: bool = True       # reading window titles (what you're using, song names)
     remember_chats: bool = True            # save chats, learn facts and habits about you
     local_only: bool = False               # never send anything to the cloud (needs a downloaded local model)

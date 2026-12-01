@@ -55,7 +55,33 @@ def _rz(d): return q_axis((0, 0, 1), d)
 # Left arm: _rz(+) raises, _rz(-) lowers.  Right arm: mirrored.  Forearm forward: left _ry(-), right _ry(+).
 GESTURE_LEN = {"nya": 2.4, "heart": 2.6, "kiss": 2.0, "wave_l": 2.4, "wave_r": 2.4, "stretch": 3.2, "look_around": 3.4, "hands_behind": 4.5,
                "hair_touch": 2.6, "highfive_l": 1.6, "highfive_r": 1.6, "explain": 2.2, "cheer": 2.0,
-               "shy_hands": 4.0}
+               "shy_hands": 4.0, "throw_l": 1.3, "throw_r": 1.3, "point_l": 2.6, "point_r": 2.6,
+               "count": 6.0, "beckon": 2.8, "drum": 3.2}
+FINGER_NAMES = ("Thumb", "Index", "Middle", "Ring", "Little")
+
+
+def _mirror(P: dict) -> dict:
+    """Left-side pose -> the same pose on the right side (reflect across her middle)."""
+    out = {}
+    for b, q in P.items():
+        nb = b.replace("left", "right") if b.startswith("left") else b
+        out[nb] = np.array([q[0], -q[1], -q[2], q[3]])
+    return out
+
+
+def _fingers(side_s: int, curls: dict, spread: dict | None = None) -> dict:
+    """{finger: curl degrees} for the left hand (side_s=1). Thumb curls across the palm."""
+    P = {}
+    for f, c in curls.items():
+        if f == "Thumb":
+            P["leftThumbProximal"] = _ry(c * 0.9)
+            P["leftThumbDistal"] = _ry(c * 0.8)
+            continue
+        sp = (spread or {}).get(f, 0.0)
+        P[f"left{f}Proximal"] = q_mul(_ry(sp), _rz(-c))
+        P[f"left{f}Intermediate"] = _rz(-c * 1.15)
+        P[f"left{f}Distal"] = _rz(-c * 0.75)
+    return P
 
 
 def _arm_pair(ux, uy, uz, ly, lz) -> dict:
@@ -64,8 +90,61 @@ def _arm_pair(ux, uy, uz, ly, lz) -> dict:
             "rightUpperArm": q_mul(q_mul(_rx(ux), _ry(-uy)), _rz(-uz)), "rightLowerArm": q_mul(_ry(-ly), _rz(-lz))}
 
 
+def _aim(x: float, y: float, z: float):
+    """Left upper arm pointing along (x, y, z) (her left = +x, up = +y, toward you = +z)."""
+    return q_from_vectors(np.array([1.0, 0.0, 0.0]), np.array([x, y, z]))
+
+
+def _finger_gesture(name: str, gt: float) -> dict:
+    """Gestures that use single fingers. Built for the left hand, mirrored for the right."""
+    right = name.endswith("_r") or name in ("count", "beckon", "drum")
+    if name.startswith("throw"):
+        wind = {"leftUpperArm": _aim(0.45, 0.65, -0.6), "leftLowerArm": _ry(-115), "leftHand": _rz(-20),
+                "spine": _ry(16), "chest": _ry(8)}
+        rel = {"leftUpperArm": _aim(0.3, 0.3, 0.9), "leftLowerArm": _ry(-8), "leftHand": _rz(15),
+               "spine": _ry(-12), "chest": _ry(-6), "head": _rx(-4)}
+        if gt < 0.45:      # wind up: arm back and up, ball in a firm grip, body turns away
+            k = gt / 0.45
+            k = k * k * (3 - 2 * k)
+            P = {b: q_slerp(IDENTITY_Q, q, k) for b, q in wind.items()}
+            P.update(_fingers(1, {f: 70 for f in FINGER_NAMES}))
+        else:              # release: arm whips forward, fingers open as the ball leaves, follow-through
+            k = min(1.0, (gt - 0.45) / 0.22)
+            P = {b: q_slerp(wind.get(b, IDENTITY_Q), q, k) for b, q in rel.items()}
+            P.update(_fingers(1, {f: 70 * (1 - k) + 6 * k for f in FINGER_NAMES}, {"Index": -6 * k, "Little": 8 * k}))
+    elif name.startswith("point"):   # arm out toward the cursor, index straight, the others folded
+        P = {"leftUpperArm": _aim(0.55, 0.12, 0.83), "leftLowerArm": _ry(-6), "leftHand": _rz(-4), "head": _ry(10)}
+        P.update(_fingers(1, {"Thumb": 40, "Index": 0, "Middle": 85, "Ring": 88, "Little": 90}))
+    elif name == "count":            # counts to five on her fingers: index, middle, ring, little, thumb
+        n = min(5, int(gt / 1.0) + 1)
+        order = ("Index", "Middle", "Ring", "Little", "Thumb")
+        up = set(order[:n])
+        P = {"leftUpperArm": _aim(0.6, -0.7, 0.38), "leftLowerArm": _ry(-105), "leftHand": _rx(-80),
+             "head": q_mul(_rz(-6), _rx(4))}
+        P.update(_fingers(1, {f: (0 if f in up else (55 if f == "Thumb" else 88)) for f in FINGER_NAMES},
+                          {"Index": 6, "Middle": 2, "Ring": -2, "Little": -7}))
+    elif name == "beckon":           # "come here~": palm up, the index finger curls again and again
+        w = (math.sin(gt * 7) + 1) / 2
+        P = {"leftUpperArm": _aim(0.35, -0.8, 0.5), "leftLowerArm": _ry(-80), "leftHand": _rx(90),
+             "head": _rz(-8)}
+        P.update(_fingers(1, {"Thumb": 30, "Index": 10 + 70 * w, "Middle": 80, "Ring": 85, "Little": 88}))
+    elif name == "drum":             # drums her fingers, little to index, like she's thinking
+        P = {"leftUpperArm": _aim(0.3, -0.88, 0.37), "leftLowerArm": _ry(-85), "leftHand": _rz(-10),
+             "head": q_mul(_rz(-5), _rx(5))}
+        curls = {"Thumb": 20}
+        for i, f in enumerate(("Little", "Ring", "Middle", "Index")):
+            ph = (gt * 4.0 - i * 0.22) % 1.0
+            curls[f] = 25 + 40 * max(0.0, math.sin(ph * math.pi)) ** 2
+        P.update(_fingers(1, curls))
+    else:
+        return {}
+    return _mirror(P) if right else P
+
+
 def gesture_pose(name: str, gt: float) -> dict[str, np.ndarray]:
     w = math.sin(gt * 11)
+    if name.startswith(("throw", "point")) or name in ("count", "beckon", "drum"):
+        return _finger_gesture(name, gt)
     if name == "nya":          # cat paws beside her face, head tilted: "Nya~"
         P = _arm_pair(-70, -60, -60, -150, 30)
         paw = math.sin(gt * 7) * 18
@@ -741,12 +820,17 @@ class VrmCharacter:
         if self.enhanced:
             # she waves when your cursor comes close after being away
             d = math.hypot(local.x() - hx, local.y() - hy)
+            # only when you've really been away (cursor far for 2+ minutes), and not more than every 10 minutes:
+            # a person greets you when you come back, they don't wave every time you move the mouse
             if d > 420:
-                self._cursor_far = True
-            elif d < 170 and self._cursor_far and self.t - self._last_wave > 25 and not self.gesture:
+                if not self._cursor_far:
+                    self._cursor_far = True
+                    self._far_since = self.t
+            elif d < 170 and self._cursor_far:
                 self._cursor_far = False
-                self._last_wave = self.t
-                self.start_gesture("wave_l" if local.x() > hx else "wave_r")
+                if self.t - getattr(self, "_far_since", self.t) > 120 and self.t - self._last_wave > 600                         and not self.gesture:
+                    self._last_wave = self.t
+                    self.start_gesture("wave_l" if local.x() > hx else "wave_r")
 
     def squint(self, on: bool) -> None:
         if on:
@@ -1146,8 +1230,23 @@ class VrmCharacter:
         self._brush = None                      # one push per mouse move
         radius = 0.11 * self.k * self.ppm
         speed = min(2500.0, (vel.x() ** 2 + vel.y() ** 2) ** 0.5)
+        # the procedural skirt / tunic hem: a quick pass over it makes it sway in the cursor's direction
+        if self.cloth is not None and speed > 120:
+            hips = self.m.bone_pos(self._W, "hips")
+            knee = self.m.bone_pos(self._W, "leftLowerLeg")
+            if hips is not None and knee is not None:
+                _, hy = self.project(hips)
+                _, ky = self.project(knee)
+                hx, _ = self.project(hips)
+                if hy - 0.15 * self.k * self.ppm < pt.y() < ky + 0.1 * self.k * self.ppm \
+                        and abs(pt.x() - hx) < 0.3 * self.k * self.ppm:
+                    push = np.array([vel.x(), 0.0, 0.0 if vel.y() <= 0 else 0.5 * vel.y()]) / max(speed, 1.0)
+                    self.cloth.kick(push * min(1.0, speed / 1500.0) * 0.6)
         for j in self.springs.joints:
-            if id(j) not in self.hair_springs or j.pin is not None:
+            if j.pin is not None:
+                continue
+            is_hair = id(j) in self.hair_springs
+            if not is_hair and id(j) not in self.cloth_springs:
                 continue
             sx, sy = self.project(j.cur)
             dx, dy = sx - pt.x(), sy - pt.y()
@@ -1158,6 +1257,8 @@ class VrmCharacter:
             away = np.array([dx, -dy, 0.0]) / max(dist, 1.0)          # pushed away from the cursor...
             drag = np.array([vel.x(), -vel.y(), 0.0]) / max(speed, 1.0)  # ...and swept along with it
             push = (away * 0.012 + drag * min(1.0, speed / 900.0) * 0.02) * w * self.k
+            if not is_hair:
+                push = push * 0.7               # clothes (ribbons, coat tails, sleeves) are a bit heavier
             j.cur = j.cur + push                # prev stays put -> the strand gains momentum
 
     def squeeze(self, local) -> None:
@@ -1330,7 +1431,9 @@ class VrmCharacter:
             env = env * env * (3 - 2 * env)
             for bone, q in gesture_pose(self.gesture, self.gesture_t).items():
                 base = P.get(bone, IDENTITY_Q)
-                if bone.endswith(("UpperArm", "LowerArm", "Hand")):
+                if any(f in bone for f in FINGER_NAMES):
+                    P[bone] = q_slerp(base, q, env)      # finger gestures replace the resting hand shape
+                elif bone.endswith(("UpperArm", "LowerArm", "Hand")):
                     # go through the T-pose so big swings (arms down -> arms up) take the natural path
                     mid = q_slerp(base, IDENTITY_Q, min(1.0, env * 2))
                     P[bone] = q_slerp(mid, q, max(0.0, env * 2 - 1))

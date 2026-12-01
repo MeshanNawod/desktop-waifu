@@ -20,7 +20,7 @@ import random
 import time
 
 from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QCursor, QFont, QGuiApplication, QPainter, QPainterPath, QPen, QRadialGradient
+from PySide6.QtGui import QColor, QCursor, QLinearGradient, QFont, QGuiApplication, QPainter, QPainterPath, QPen, QRadialGradient
 from PySide6.QtWidgets import QWidget
 
 GRAVITY = 2200.0
@@ -1194,14 +1194,24 @@ class Plant(Thing):
         pot.lineTo(cx + 10 * s, base)
         pot.lineTo(cx - 10 * s, base)
         pot.closeSubpath()
+        clay = QLinearGradient(cx - 14 * s, 0, cx + 14 * s, 0)                       # rounded, sunlit clay
+        clay.setColorAt(0.0, QColor("#c9653a"))
+        clay.setColorAt(0.35, QColor("#f0a070"))
+        clay.setColorAt(1.0, QColor("#b8562f"))
         p.setPen(_pen("#8a4b2a", max(1.0, s)))
-        p.setBrush(QColor("#d9784a"))
+        p.setBrush(clay)
         p.drawPath(pot)
-        p.setBrush(QColor("#e88b5c"))
-        p.drawRoundedRect(QRectF(cx - 16 * s, pot_top - 4 * s, 32 * s, 6 * s), 2, 2)
+        rim = QLinearGradient(0, pot_top - 4 * s, 0, pot_top + 2 * s)
+        rim.setColorAt(0.0, QColor("#ffb48a"))
+        rim.setColorAt(1.0, QColor("#de7f52"))
+        p.setBrush(rim)
+        p.drawRoundedRect(QRectF(cx - 16 * s, pot_top - 4 * s, 32 * s, 6 * s), 2.5 * s, 2.5 * s)
         p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(255, 255, 255, 70))                                          # shine
+        p.drawRoundedRect(QRectF(cx - 10 * s, pot_top + 4 * s, 2.6 * s, 11 * s), 1.3 * s, 1.3 * s)
         p.setBrush(QColor("#5b3a26"))
         p.drawEllipse(QPointF(cx, pot_top - 3 * s), 12 * s, 2.6 * s)                 # soil
+        self._pot_face(p, cx, pot_top + 10 * s, s)
         g = self.g
         if self.dying > 0:
             p.save()
@@ -1235,8 +1245,16 @@ class Plant(Thing):
                 p.save()
                 p.translate(lp)
                 p.rotate(side * (55 - droop) + sway * 0.5)
-                p.drawEllipse(QRectF(0 if side > 0 else -11 * s * (0.6 + 0.4 * frac), -2.6 * s,
-                                     11 * s * (0.6 + 0.4 * frac), 5.2 * s))
+                L = 11 * s * (0.6 + 0.4 * frac)
+                x0 = 0 if side > 0 else -L
+                lg = QLinearGradient(0, -2.6 * s, 0, 2.6 * s)
+                lg.setColorAt(0.0, QColor("#8bd48e"))
+                lg.setColorAt(1.0, QColor("#4ea353"))
+                p.setBrush(lg)
+                p.drawEllipse(QRectF(x0, -2.6 * s, L, 5.2 * s))
+                p.setPen(_pen(QColor(255, 255, 255, 90), max(0.5, 0.5 * s)))          # centre vein
+                p.drawLine(QPointF(x0 + L * 0.1, 0), QPointF(x0 + L * 0.9, 0))
+                p.setPen(_pen("#2e7d32", max(0.8, 0.8 * s)))
                 p.restore()
             if g >= 0.65:
                 open_ = min(1.0, max(0.0, (g - 0.85) / 0.15))
@@ -1256,6 +1274,8 @@ class Plant(Thing):
                     size = {"sunflower": 11, "tulip": 8, "daisy": 8, "bluebell": 6}.get(self.flower, 8) * s
                     self._blossom(p, tip, size * (0.5 + 0.5 * open_), petal, centre, n, open_,
                                   tulip=self.flower == "tulip")
+                    if open_ > 0.9 and self.flower != "tulip" and size >= 7 * s:       # a happy little face
+                        self._face(p, tip, size * 0.32, happy=self.thirst < 1.0)
         if self.dying > 0:
             p.restore()
         p.setOpacity(1.0)
@@ -1392,6 +1412,44 @@ class Plant(Thing):
             p.drawEllipse(QPointF(cx + 26 * s, h * 0.55 + math.sin(self.t * 3) * 2), 2.5 * s, 3.4 * s)
 
     @staticmethod
+    def _face(p, at, r, happy=True):
+        """Kawaii face: two dot eyes, a tiny smile (or a wobbly frown) and pink cheeks."""
+        p.save()
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(255, 120, 150, 120))
+        p.drawEllipse(QPointF(at.x() - r * 0.62, at.y() + r * 0.2), r * 0.24, r * 0.15)
+        p.drawEllipse(QPointF(at.x() + r * 0.62, at.y() + r * 0.2), r * 0.24, r * 0.15)
+        p.setBrush(QColor("#3a2630"))
+        p.drawEllipse(QPointF(at.x() - r * 0.36, at.y() - r * 0.12), r * 0.13, r * 0.17)
+        p.drawEllipse(QPointF(at.x() + r * 0.36, at.y() - r * 0.12), r * 0.13, r * 0.17)
+        p.setBrush(QColor(255, 255, 255, 220))
+        p.drawEllipse(QPointF(at.x() - r * 0.32, at.y() - r * 0.18), r * 0.05, r * 0.05)
+        p.drawEllipse(QPointF(at.x() + r * 0.40, at.y() - r * 0.18), r * 0.05, r * 0.05)
+        p.setPen(_pen("#3a2630", max(0.6, r * 0.09)))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        mouth = QPainterPath()
+        if happy:
+            mouth.moveTo(at.x() - r * 0.18, at.y() + r * 0.12)
+            mouth.quadTo(at.x(), at.y() + r * 0.36, at.x() + r * 0.18, at.y() + r * 0.12)
+        else:
+            mouth.moveTo(at.x() - r * 0.18, at.y() + r * 0.3)
+            mouth.quadTo(at.x(), at.y() + r * 0.12, at.x() + r * 0.18, at.y() + r * 0.3)
+        p.drawPath(mouth)
+        p.restore()
+
+    def _pot_face(self, p, cx, cy, s):
+        happy = self.thirst < 1.0 and self.dying <= 0
+        blink = (self.t % 4.2) < 0.12
+        if blink:
+            p.save()
+            p.setPen(_pen("#5a2e1a", max(0.8, 0.9 * s)))
+            p.drawLine(QPointF(cx - 5 * s, cy - 1 * s), QPointF(cx - 2.5 * s, cy - 1 * s))
+            p.drawLine(QPointF(cx + 2.5 * s, cy - 1 * s), QPointF(cx + 5 * s, cy - 1 * s))
+            p.restore()
+            return
+        self._face(p, QPointF(cx, cy), 8 * s, happy=happy)
+
+    @staticmethod
     def _blossom(p, at, r, petal, centre, n, open_, tulip=False):
         p.setPen(_pen(QColor(petal).darker(130), 0.8))
         p.setBrush(QColor(petal))
@@ -1406,6 +1464,10 @@ class Plant(Thing):
             cup.closeSubpath()
             p.drawPath(cup)
             return
+        pg = QRadialGradient(at, r * 1.05)
+        pg.setColorAt(0.0, QColor(petal).lighter(118))
+        pg.setColorAt(1.0, QColor(petal).darker(108))
+        p.setBrush(pg)
         for i in range(n):
             a = i / n * math.tau
             px, py = at.x() + math.cos(a) * r * 0.7 * open_, at.y() + math.sin(a) * r * 0.7 * open_
@@ -1735,7 +1797,7 @@ class Playground(QObject):
         if t.speed() > 1100:
             self._bonk(t, lp)
         else:
-            self._gift(t)
+            self._gift(t, lp)
 
     def _bonk(self, t: Thing, lp: QPointF) -> None:
         c = self.c
@@ -1752,10 +1814,18 @@ class Playground(QObject):
                 c.knock_down(hit_dir)
         self.event.emit("bonk", t.kind)
 
-    def _gift(self, t: Thing) -> None:
+    def _gift(self, t: Thing, lp: QPointF | None = None) -> None:
         c = self.c
         t.cooldown = 1.2
         if not self._her_free() and not c.asleep:
+            return
+        zone = c._zone_at(lp) if lp is not None and hasattr(c, "_zone_at") else ""
+        if zone.startswith("hand") and isinstance(t, Toy) and t.kind in ("ball", "yarn", "treat"):
+            # put right into her hand: she takes it, looks at it happily... and the ball comes back at your cursor
+            self._hug(t, seconds=3.5 if t.kind == "ball" else 7.0)
+            if t.kind == "ball":
+                self._toss_back = t
+            self.event.emit("given", t.kind)
             return
         if t.kind in ("teddy",) or t.kind in PETS:
             self._hug(t)
@@ -1777,6 +1847,15 @@ class Playground(QObject):
     def _put_back(self, kind: str) -> None:
         t = self.get(kind)
         if t is None:
+            return
+        if getattr(self, "_toss_back", None) is t:     # the ball you gave her: she throws it back at your cursor
+            self._toss_back = None
+            her = self.c.global_rect()
+            side = 1 if QCursor.pos().x() >= her.center().x() else -1
+            if hasattr(self.c, "do_cute"):
+                self.c.do_cute("throw_l" if side > 0 else "throw_r")
+            self.event.emit("throw", "ball")
+            QTimer.singleShot(470, lambda: self._launch_at_cursor(t, side))
             return
         if self._throwing is t:                    # wheee~ throw!
             self._throwing = None
@@ -1815,6 +1894,51 @@ class Playground(QObject):
         if hasattr(c, "kick"):
             c.kick()
         self.event.emit("angry_kick" if angry else "kick", t.kind)
+
+    def throw_at_cursor(self) -> bool:
+        """She winds up and throws the ball in an arc that lands right on your mouse pointer."""
+        if not self._her_free() or getattr(self.c, "asleep", False):
+            return False
+        ball = self.get("ball") or self.add("ball", announce=False)
+        if ball is None:
+            return False
+        her = self.c.global_rect()
+        side = 1 if QCursor.pos().x() >= her.center().x() else -1
+        # facing you, her left arm is on the right of the screen
+        if hasattr(self.c, "do_cute"):
+            self.c.do_cute("throw_l" if side > 0 else "throw_r")
+        ball.dragging = False
+        ball.carried_by = None
+        QTimer.singleShot(470, lambda: self._launch_at_cursor(ball, side))
+        self.event.emit("throw", "ball")
+        return True
+
+    def _launch_at_cursor(self, ball: Thing, side: int) -> None:
+        her = self.c.global_rect()
+        hand = QPointF(her.center().x() + side * her.width() * 0.22, her.top() + her.height() * 0.38)
+        ball.show()
+        ball.px, ball.py = hand.x() - ball.width() / 2, hand.y() - ball.height() / 2
+        ball.move(round(ball.px), round(ball.py))
+        target = QPointF(QCursor.pos())
+        dx, dy = target.x() - hand.x(), target.y() - hand.y()
+        dist = math.hypot(dx, dy)
+        T = max(0.45, min(1.2, dist / 900.0))          # flight time: farther = longer, higher arc
+        ball.vx = dx / T
+        ball.vy = (dy - 0.5 * GRAVITY * T * T) / T      # ballistic: arrives at the cursor after T seconds
+        ball.vx += random.uniform(-25, 25)              # she isn't a robot: a tiny bit of aim error
+        ball.cooldown = 1.0
+        ball.flying = True
+        ball.squish = 0.4
+        QTimer.singleShot(int(T * 1000), lambda: self._check_cursor_hit(ball))
+
+    def _check_cursor_hit(self, ball: Thing) -> None:
+        cur = QPointF(QCursor.pos())
+        if math.hypot(ball.center().x() - cur.x(), ball.center().y() - cur.y()) < ball.width() * 0.9:
+            ball.vx, ball.vy = -ball.vx * 0.35, -abs(ball.vy) * 0.25 - 220   # boing! it bounces off your pointer
+            ball.squish = 0.8
+            self.event.emit("hit_cursor", "ball")
+        else:
+            self.event.emit("missed_cursor", "ball")
 
     def toy_poked(self, t: Toy) -> None:
         pass

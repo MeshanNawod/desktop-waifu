@@ -171,6 +171,10 @@ uniform float uRealism;
 uniform vec4 uColorize;
 uniform float uColorLift;
 uniform int uMatKind;           // 1 hair, 2 skin
+uniform vec3 uEnvL;             // colour of the screen to her left / right / above (screen light)
+uniform vec3 uEnvR;
+uniform vec3 uEnvU;
+uniform float uEnvAmt;          // 0 = off
 out vec4 frag;
 vec3 recolor(vec3 c) {
     if (uColorize.a <= 0.0) return c;
@@ -228,6 +232,15 @@ void main() {
         // a soft, slightly pink rim light along her silhouette (only where she isn't in deep shadow)
         float rimv = pow(1.0 - clamp(abs(vn.z), 0.0, 1.0), 2.6) * smoothstep(-0.3, 0.6, dot(n, uLightDir));
         col += vec3(1.0, 0.86, 0.95) * rimv * 0.16;
+        if (uEnvAmt > 0.0) {
+            // light from your screen: what's shown beside her bounces onto her (diffuse) and shines along her
+            // edges (glossy, Fresnel-like reflection), so she picks up the colours of your windows and wallpaper
+            vec3 env = uEnvL * clamp(-n.x, 0.0, 1.0) + uEnvR * clamp(n.x, 0.0, 1.0)
+                     + uEnvU * clamp(n.y, 0.0, 1.0) * 0.7 + (uEnvL + uEnvR) * 0.12;
+            float fres = pow(1.0 - clamp(abs(vn.z), 0.0, 1.0), 2.2);
+            float gloss = uMatKind == 1 ? 0.7 : (uMatKind == 2 ? 0.35 : 0.5);
+            col += env * base.rgb * 0.5 * uEnvAmt + env * fres * gloss * uEnvAmt;
+        }
         // gentle grading: a little more contrast and vividness
         float l = dot(col, vec3(0.299, 0.587, 0.114));
         col = mix(vec3(l), col, 1.08);
@@ -287,6 +300,7 @@ class VrmRenderer:
         self._textures: dict[int, int] = {}
         self._white = self._make_tex(np.full((1, 1, 4), 255, np.uint8))
         self._bone_tex = gl.glGenTextures(1)
+        self.env = ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.0)   # screen light (see screen_light.py)
         self._gpu: dict[int, list[_GpuPrim]] = {}
         for mi, prims in model.mesh_prims.items():
             self._gpu[mi] = [self._upload(p) for p in prims]
@@ -424,6 +438,11 @@ class VrmRenderer:
         gl.glUniform3f(self.loc("uLightDir"), *(ld / np.linalg.norm(ld)))
         gl.glUniform1f(self.loc("uAspect"), self.w / self.h)
         gl.glUniform1f(self.loc("uRealism"), self.realism)
+        envL, envR, envU, envA = self.env
+        gl.glUniform3f(self.loc("uEnvL"), *envL)
+        gl.glUniform3f(self.loc("uEnvR"), *envR)
+        gl.glUniform3f(self.loc("uEnvU"), *envU)
+        gl.glUniform1f(self.loc("uEnvAmt"), float(envA))
         c, r, a = squeeze if squeeze else ((0.0, 0.0, 0.0), 0.1, 0.0)
         gl.glUniform3f(self.loc("uSqzCenter"), float(c[0]), float(c[1]), float(c[2]))
         gl.glUniform1f(self.loc("uSqzRadius"), float(r))

@@ -6,7 +6,13 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 ROOT = Path(SPECPATH).parent
 
-datas = [(str(ROOT / "assets"), "assets")]
+# every file under assets/, except models kept on this PC only (not ours to redistribute)
+PRIVATE = {"DoniReal"}
+datas = []
+for f in (ROOT / "assets").rglob("*"):
+    rel = f.relative_to(ROOT)
+    if f.is_file() and not PRIVATE & set(rel.parts):
+        datas.append((str(f), str(rel.parent)))
 for pkg in ("soundcard", "certifi", "edge_tts", "google.genai"):
     datas += collect_data_files(pkg)
 

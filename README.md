@@ -288,6 +288,44 @@ the taskbar. She looks at the puddle ("eww..."), then cleans it with a spray bot
 Loose clothing (skirts, tunic flaps, hems) swings when she moves, is dragged, jumps or falls, ripples in the breeze and gusts,
 and flicks when you touch her. Tune it per model with `"cloth": {"materials": [...], "softness": 1.0, "flutter": 0.006}` in the model's `.json`.
 
+## She understands how you feel
+
+- **Reads your feelings** from what you type: joy, sadness, anger, fear, stress, tiredness, shame, guilt, pride, love
+  and boredom. It understands "not happy", "so tired", emoji, shouting, "nooooo" and some Sinhala/Singlish words
+  (*dukai*, *mahansi*, *sathutui*...).
+- **Shows it straight away:** a sad face and hugging herself when you're sad, cheering when you share good news,
+  clapping when you're proud of something.
+- **Answers like a caring friend:** her AI gets a note on how you seem and how to respond. She comforts you when you're
+  sad, stays calm and on your side when you're angry, and celebrates your wins. She doesn't joke when you're hurting.
+- **Remembers your moods:** if you've been sad several times today she gently checks in, and she learns which times of
+  day are hard for you. All of it stays on your PC (`user_mood.json`), and "Forget everything about me" wipes it.
+
+### Webcam (optional, all on your PC)
+Turn on *Let her see me (webcam)* and she **looks at your face** when the mouse is resting, **smiles back when you
+smile** (your smile also counts as a reward, so she learns what makes you happy), and gets flustered if you **lean in
+close**. Only the face position and "smiling or not" are worked out, locally. No picture is sent anywhere unless you ask her to look at you.
+
+### Teach her tricks
+Say **"when I say good night, wave"** and from then on "good night" makes her wave. Ask "what tricks do you know?",
+or say "forget the trick good night".
+
+## Play with her
+
+- **Throw the ball at your cursor:** say "throw the ball at me" or "play catch". She winds up and throws it in an arc
+  that lands on your mouse pointer. *Bullseye!*
+- **Give her things:** drop the ball, yarn or a treat **on her hand** and she takes it. She hands the ball back by
+  throwing it at your cursor.
+- **Walk hand in hand:** press her hand and move the mouse **sideways**: she walks along the taskbar holding your hand.
+  Moving up lifts her as before. Lift her **by the waist** and she's carried gently and gets flustered; lift her **by
+  the head** and she complains.
+- **Hide and seek:** say "play hide and seek". She hides **behind one of your open windows** and peeks out from its
+  edge, and clicking her means you found her. Or say "disappear": she **walks off the edge of the screen** and comes
+  walking back a little later. Now and then she plays this by herself when she's bored.
+- **Finger gestures:** "count to five" (one finger at a time), "beckon" (come here~), "drum your fingers", "point".
+- **Mouse in her hair and clothes:** moving the cursor through her hair, her bun, ribbons or skirt pushes them aside.
+- **Screen light:** the colours on your screen beside her light her up and shine along her edges, like a real person
+  sitting in front of a monitor. Turn it off in the menu; it's always off with the privacy lock.
+
 ## Finger and toe physics
 
 All ten fingers have physics on every joint (30 finger joints on a VRM), and so do her toes:
@@ -455,6 +493,7 @@ DesktopWaifu stands on the work of many people. Thank you all!
 | **3D pets** (`assets/pets/`): Cat, Shiba Inu, Bunny (animated) | **Quaternius** | [poly.pizza: Cat](https://poly.pizza/m/2f54vbV0In), [Shiba Inu](https://poly.pizza/m/y4wdQpg767), [Bunny](https://poly.pizza/m/irZjWFARyl) | **CC0 1.0** (public domain), thank you Quaternius! |
 | **Scarf girl picture** (`assets/characters/scarf_girl/`) | third-party picture provided by the repo owner | | used with permission |
 | **Face detector** (`assets/models/haarcascade_frontalface_default.xml`) | Rainer Lienhart, Intel Corporation | [OpenCV](https://github.com/opencv/opencv) | Intel License Agreement for OpenCV (BSD-style) |
+| **Smile detector** (`assets/models/haarcascade_smile.xml`) | Oscar Deniz Suarez, Modesto Castrillon-Santana | [OpenCV](https://github.com/opencv/opencv) | BSD-style (licence text kept in the file) |
 | **App icon, pets, toys, plants, website art** | drawn for this project | this repo | same license as the project |
 
 ### Code and ideas from other projects
@@ -462,6 +501,9 @@ DesktopWaifu stands on the work of many people. Thank you all!
 | Project | Owner | Used for | License |
 |---|---|---|---|
 | [**ltm_for_llms**](#her-mind-long-term-memory-sleep-and-dreams) (brain-inspired long/short-term memory with sleep consolidation) | **Sithij** | `waifu/ltm/`: memory storage, concept graph, fuzzy time perception and sleep consolidation (adapted to use her own brain) | shared with the project owner; no license file was included, all rights belong to Sithij |
+| [**Open-LLM-VTuber**](https://github.com/Open-LLM-VTuber/Open-LLM-VTuber) | Open-LLM-VTuber contributors | the idea of letting the AI tag each reply with an emotion that drives the face | MIT (idea only, no code copied) |
+| [**AIRI**](https://github.com/moeru-ai/airi) | moeru-ai | ideas for an AI companion that notices your feelings and reacts with her body | MIT (ideas only, no code copied) |
+| [**UI/UX Pro Max**](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | nextlevelbuilder | design guidance for the website | MIT |
 
 ### Services and voices
 
