@@ -1,7 +1,7 @@
 ; Inno Setup script: builds build\installer\DesktopWaifu-Setup.exe from the PyInstaller folder build\dist\DesktopWaifu.
 ;   "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" installer\setup.iss
 #define AppName "DesktopWaifu"
-#define AppVersion "1.0.0"
+#define AppVersion "1.1.0"
 #define AppPublisher "MeshanNawod"
 #define AppURL "https://github.com/MeshanNawod/DesktopWaifu"
 
