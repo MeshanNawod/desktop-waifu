@@ -22,6 +22,7 @@ from .vrm.model import R180, VrmModel
 from .vrm.renderer import VrmRenderer
 from .cloth import ClothSim
 from .vrm.springs import SpringSystem
+from .finger_physics import FingerPhysics
 
 log = logging.getLogger(__name__)
 
@@ -591,6 +592,7 @@ class VrmCharacter:
         self.gl = VrmRenderer(m, round(self.W * dpr), round(self.H * dpr), realism=1.0 if enhanced else 0.0)
         head = m.humanoid.get("head")
         self.springs = SpringSystem(m, m.descendants(head) if head is not None else set())
+        self.fingers = FingerPhysics(m)          # every finger joint and the toes move with real inertia
         self.hair_springs, self.cloth_springs = self._classify_springs()
         co = m.options.get("cloth", {})
         self.cloth = ClothSim(m.height, float(co.get("softness", 1.0)), float(co.get("flutter", 0.006))) \
@@ -753,6 +755,11 @@ class VrmCharacter:
 
     def react(self, zone: str, kind: str = "tap") -> None:
         side = random.choice((-1.0, 1.0))
+        if zone in ("hand_l", "hand_r", "arm_l", "arm_r"):      # her fingers flinch and wobble
+            self.fingers.kick("left" if zone.endswith("_l") else "right", 1.6 if kind == "rough" else 0.8)
+        elif kind == "rough":
+            self.fingers.kick("left", 0.6)
+            self.fingers.kick("right", 0.6)
         self._jelly_v += 3.0 if kind in ("pet", "squeeze", "gentle") else 5.0
         hair = [j for j in self.springs.joints if id(j) in self.hair_springs]
         flick = 0.03 if kind in ("pet", "gentle", "squeeze") else 0.07
@@ -1506,9 +1513,14 @@ class VrmCharacter:
             self.cur_pose[b] = q_slerp(self.cur_pose.get(b, IDENTITY_Q), mid, a)
         self.hip_off += (hip - self.hip_off) * a
         m = self.m
+        dangling = state == DRAG or bool(ctx.grab)
+        fx = self.fingers.update(dt, getattr(self, "_W", None), state, self._walk_ph, self._walk_amp, dangling)
         m.reset_pose()
         for b, q in self.cur_pose.items():
-            m.set_bone(b, q)
+            m.set_bone(b, q_mul(q, fx[b]) if b in fx else q)
+        for b, q in fx.items():
+            if b not in self.cur_pose:
+                m.set_bone(b, q)
         m.offset_bone("hips", self.hip_off)
 
         h = m.height

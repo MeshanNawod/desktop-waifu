@@ -288,6 +288,20 @@ the taskbar. She looks at the puddle ("eww..."), then cleans it with a spray bot
 Loose clothing (skirts, tunic flaps, hems) swings when she moves, is dragged, jumps or falls, ripples in the breeze and gusts,
 and flicks when you touch her. Tune it per model with `"cloth": {"materials": [...], "softness": 1.0, "flutter": 0.006}` in the model's `.json`.
 
+## Finger and toe physics
+
+All ten fingers have physics on every joint (30 finger joints on a VRM), and so do her toes:
+- **Inertia:** when her hand speeds up, stops or swings, the fingers lag and overshoot a little. The tips swing more
+  than the knuckles, so the motion ripples down each finger.
+- **Real hand mechanics:** each joint pulls on the next one, and the ring finger follows its neighbours like real shared tendons.
+- **Weight:** hanging hands and dangling feet droop and swing when you lift her.
+- **Life:** every finger drifts on its own, and now and then she slowly flexes a finger or taps her thumb.
+- **Touch:** tap or grab her hand and the fingers flinch and wobble.
+- **Toes:** they bend back as she pushes off while walking, hang and swing when she's lifted, and scrunch now and then while she sits.
+
+The physics adds small offsets on top of every hand shape (fist, open hand, peace sign), so the gestures still read clearly.
+The code is in `waifu/finger_physics.py`.
+
 ## Hair physics, wind and knock-downs
 
 - **Hair** is soft, floppy spring physics. It swings when she moves, turns or gets dragged, sways in a **breeze with gusts**,
