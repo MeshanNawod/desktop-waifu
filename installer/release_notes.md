@@ -1,30 +1,38 @@
 ## Download
 
-**[⬇ DesktopWaifu-Setup.exe](https://github.com/MeshanNawod/desktop-waifu/releases/download/v1.1.0/DesktopWaifu-Setup.exe)**. Windows 10/11, no admin rights needed.
+**[⬇ DesktopWaifu-Setup.exe](https://github.com/MeshanNawod/desktop-waifu/releases/download/v1.2.0/DesktopWaifu-Setup.exe)**. Windows 10/11, no admin rights needed.
 The installer isn't code-signed, so Windows SmartScreen may warn you: click **More info → Run anyway**.
+Installing over 1.1.0 keeps your settings and memories.
 
-## What's new in 1.1.0
+📱 **New: Doni on your phone** (Android & iPhone): open [meshannawod.github.io/desktop-waifu/app](https://meshannawod.github.io/desktop-waifu/app/) and *Add to Home Screen*.
 
-### 🧠 Her mind
-- **Long-term memory with sleep and dreams.** What you share becomes short-term memory, and while she sleeps it turns into long-term memories linked together like a mind map. Your words bring related memories back with a fuzzy sense of time ("a couple of weeks ago"). After a nap she tells you her dream. Adapted from *ltm_for_llms* by Sithij.
-- **She learns what you like** (reinforcement learning): petting, praise and laughter make her do more of something, while "stop" and ignoring her make her do it less. She learns separately for different times of day and for what you're doing.
-- **Nine feelings for every touch.** Each body part reacts differently to soft and hard touches with joy, fear, anger, sadness, disgust, surprise, guilt, shame and pride. Each feeling has its own face, body pose, hands and effects.
+## What's new in 1.2.0
 
-### 🤖 Her brain
-- **"Set up her brain"** on first start: one click installs a free open-source AI on your PC (Ollama with a model sized for your PC), or use LM Studio, or paste a free Gemini key.
-- An open-source model on your PC can be her main brain, with Gemini only as a backup.
-- The AI model is **not** inside the installer (it stays small). It downloads only if you choose "Free & private" in Set up her brain (Gemma 3 4B is about 3.3 GB). With little internet data, a free Gemini key needs no download at all.
+### 🧠 She understands you
+- **Emotional intelligence:** she reads how you feel from what you type (including Sinhala/Singlish words and emoji),
+  shows it on her face at once, comforts you when you're sad, celebrates your wins, and remembers your mood patterns.
+- **Webcam (optional, all on your PC):** she looks at your face, smiles back when you smile, gets shy if you lean in.
+- **Teach her tricks:** "when I say good night, wave".
+- **🌐 25 languages:** Sinhala and Singlish work out of the box; other languages are translated once by her AI.
+  Her voice switches to a matching neural voice.
 
-### 🐾 3D pets
-- Animated **3D cat, Shiba Inu and bunny** (CC0 models by Quaternius) that walk, run, eat, dance and react. You can switch back to the classic 2D pets with Pets & toys → 🎨 Pet style.
+### 🧗 She explores your desktop
+- Climbs window edges (the scroll-bar side) and screen sides, stands and walks on top of windows, rides along when you
+  move them, and lands on them when she falls.
+- Hangs upside down from the top of the screen and peeks down at you.
+- Hide and seek: hides behind your windows, or walks off the edge of the screen and comes back.
 
-### 🌿 More natural
-- **Calm, motivated behavior:** she moves because she's tired, bored or missing you, not at random.
-- **Expressive hands:** relaxed fingers, fists, open hands and a real ✌.
-- **Better shading:** a shine on her hair, warmer skin and a soft rim light.
-- **A bigger character window,** so raised arms, dancing and lying down are never cut off.
+### 🤝 Play together
+- Walk **hand in hand** along the taskbar; put her hand anywhere on her body; pull her hair and clothes.
+- She **throws the ball at your cursor**, and takes toys you put in her hand.
+- Finger gestures: counting, pointing, beckoning, drumming. Every finger joint and her toes have physics.
+
+### 🌿 A real day
+- She gets tired from standing and sits down, then gets up and walks again; scratches her nose, fixes her hair,
+  rubs sleepy eyes; jumps at sudden loud sounds. No more waving for no reason.
+- **Screen light:** the colours on your screen reflect on her.
+- **Add your own 3D characters** (.vrm / .fbx, from a file or a link) with a license check.
+- Cuter garden: smiling pots and flowers.
 
 ### Also
-- She is now **Doni** 🇱🇰 with 13 new poses.
-- The project is licensed under the **MIT License**.
-- Full credits are in the README.
+- The project is now **MIT licensed**. Full credits are in the README.
