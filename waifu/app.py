@@ -137,11 +137,14 @@ class WaifuApp(QObject):
         # her language: lines translated earlier are loaded straight away
         from . import reactions as _reactions
         from .language import load_translation
-        if self.cfg.language not in ("", "auto", "en", "singlish"):
+        if self.cfg.language not in ("", "auto", "en"):
             _reactions.TRANSLATED.update(load_translation(self.cfg.language))
         from .hide_seek import HideAndSeek
         self.hide = HideAndSeek(self.character, self)
         self.hide.found.connect(self._on_hide_found)
+        self.character.climber.said.connect(lambda key: (setattr(self, "_last_quip", 0.0),
+                                                         self._quip(key, "excited" if key != "drop_from_top" else "surprised",
+                                                                    chance=0.85)))
         self.hide.hid.connect(lambda how: self._quip("hide_" + how, "playful", chance=0.9))
         self.tricks = Tricks(APP_DIR / "tricks.json")
         self._last_smile_quip = 0.0
@@ -507,20 +510,26 @@ class WaifuApp(QObject):
             self.cfg.tts_voice, self.cfg.tts_pitch = "en-US-AnaNeural", "+25Hz"
         self.cfg.save()
         self.speaker.stop()
-        if code in ("auto", "en", "singlish"):
-            self.say({"singlish": "Hari! Dan mama Singlish walin kathaa karannam~",
-                      "auto": "Okay! I'll answer in whatever language you use~"}.get(code, "Okay! English it is~"), "happy")
+        if code in ("auto", "en"):
+            self.say({"auto": "Okay! I'll answer in whatever language you use~"}.get(code, "Okay! English it is~"), "happy")
             return
         done = load_translation(code)
         _reactions.TRANSLATED.update(done)
+        if code == "si":
+            self.say("හරි! දැන් මම සිංහලෙන් කතා කරන්නම්~", "happy")
+        elif code == "singlish":
+            self.say("Hari! Dan mama Singlish walin katha karannam~", "happy")
         if not self._has_brain():
-            self.say(f"{label}! My AI will reply in it. To translate my little lines too, give me a brain first~", "happy")
+            if code not in ("si", "singlish"):
+                self.say(f"{label}! My AI will reply in it. To translate my little lines too, give me a brain first~", "happy")
         elif len(done) < len(_reactions.LINES):
             self.say(f"{label}! Let me learn my words... (translating once, then I'll remember)", "thinking")
             n = len(_reactions.LINES)
 
             def work():
-                return translate_lines(code, _reactions.LINES,
+                from .feelings import LINES as FEEL
+                every = dict(_reactions.LINES, **{"feel:" + k: v for k, v in FEEL.items()})
+                return translate_lines(code, every,
                                        lambda sys_, user: self.brain.complete(sys_, user, json_out=True, temperature=0.3))
 
             def finished(lines):
@@ -581,6 +590,23 @@ class WaifuApp(QObject):
             QTimer.singleShot(1500, self.emotion.sleep)
         elif name in ("sing", "hum"):
             self.sing("song" if name == "sing" else "hum")
+            return True
+        elif name in ("climb", "climb_top", "come_down"):
+            cl = c.climber
+            if name == "come_down":
+                ok = cl.surface is not None or cl.mode
+                if cl.mode:
+                    cl.cancel()
+                    c._set_state("fall")
+                elif cl.surface is not None:
+                    cl.jump_down()
+            elif name == "climb_top":
+                ok = cl.climb_to_top()
+            else:
+                ok = cl.climb_window() or cl.climb_to_top()
+            if not ok:
+                self.say("Hmm, I can't climb anything from here..." if name != "come_down" else "I'm already down~",
+                         "thinking")
             return True
         elif name in ("hide_seek", "vanish"):
             ok = self.hide.vanish() if name == "vanish" else (self.hide.hide_behind() or self.hide.vanish())
@@ -1388,6 +1414,9 @@ class WaifuApp(QObject):
         pose.addAction("🥁 Drum her fingers", lambda: self.do_command("drum"))
         pose.addAction("⚾ Throw the ball at my cursor", lambda: self.do_command("throw_ball"))
         pose.addAction("🙈 Hide and seek (behind a window)", lambda: self.do_command("hide_seek"))
+        pose.addAction("🧗 Climb onto a window", lambda: self.do_command("climb"))
+        pose.addAction("🙃 Climb up and peek from the top", lambda: self.do_command("climb_top"))
+        pose.addAction("⬇ Come down", lambda: self.do_command("come_down"))
         pose.addAction("🚶 Walk off the screen... and come back", lambda: self.do_command("vanish"))
         held = pose.addMenu("🧘 Hold a pose")
         for nm, lbl in (("lie", "🛌 Lie down"), ("kneel", "🙇 Kneel (seiza)"), ("squat", "Squat"), ("bow", "🙇 Bow"),

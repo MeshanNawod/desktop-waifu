@@ -239,6 +239,25 @@ def body_pose(name: str, t: float, add, P: dict, beat: float = 0.0) -> tuple[flo
         P["leftUpperArm"], P["leftLowerArm"] = lu, ll
         if ru is not None:
             P["rightUpperArm"], P["rightLowerArm"] = ru, rl
+    if name == "climb":           # climbing a wall / window edge: hand over hand, knees pushing up
+        ph = t * 6.0
+        a, b = math.sin(ph), math.sin(ph + math.pi)
+        P["leftUpperArm"] = _aim(0.3, 0.85 + 0.15 * a, 0.25)
+        P["leftLowerArm"] = _ry(-25 - 35 * max(0.0, -a))
+        P["rightUpperArm"] = _mirror({"leftUpperArm": _aim(0.3, 0.85 + 0.15 * b, 0.25)})["rightUpperArm"]
+        P["rightLowerArm"] = _ry(25 + 35 * max(0.0, -b))
+        P["leftUpperLeg"] = _rx(-25 - 45 * max(0.0, a))
+        P["leftLowerLeg"] = _rx(20 + 60 * max(0.0, a))
+        P["rightUpperLeg"] = _rx(-25 - 45 * max(0.0, b))
+        P["rightLowerLeg"] = _rx(20 + 60 * max(0.0, b))
+        add("spine", _rx(8))
+        add("head", _rx(-12))
+        return 0.0, None
+    if name == "hang":            # hanging from the top of the screen (drawn upside down): arms dangle, a little wave
+        w = math.sin(t * 2.2)
+        P.update(_arm_pair(0, -10, -40 + w * 8, -20, 0))
+        add("head", _rz(w * 6))
+        return 0.0, None
     if name == "kneel":           # seiza: sitting on her heels, hands on her lap
         for side, sgn in (("left", 1), ("right", -1)):
             P[f"{side}UpperLeg"] = q_mul(_rx(-86), _rz(sgn * -3))

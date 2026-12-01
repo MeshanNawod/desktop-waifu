@@ -80,11 +80,18 @@ def translated_path(code: str) -> Path:
     return LINES_DIR / f"{code}.json"
 
 
+BUNDLED_DIR = Path(__file__).resolve().parent.parent / "assets" / "lang"   # ready-made lines that ship with the app
+
+
 def load_translation(code: str) -> dict[str, list[str]]:
-    try:
-        return json.loads(translated_path(code).read_text(encoding="utf-8"))
-    except Exception:  # noqa: BLE001
-        return {}
+    """Ready-made lines that ship with the app (Sinhala, Singlish), plus any her AI translated on this PC."""
+    out: dict[str, list[str]] = {}
+    for f in (BUNDLED_DIR / f"{code}.json", translated_path(code)):
+        try:
+            out.update(json.loads(f.read_text(encoding="utf-8")))
+        except Exception:  # noqa: BLE001
+            pass
+    return out
 
 
 def translate_lines(code: str, lines: dict[str, list[str]], complete: Callable[[str, str], str],

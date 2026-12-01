@@ -16,7 +16,7 @@ HELD = ("sit", "lie", "kneel", "squat", "bow", "hands_up", "salute", "peace", "t
 # one-shot actions (CharacterWindow.do_cute and friends)
 ONESHOT = ("stand", "jump", "hop_hop", "twirl", "nya", "heart", "kiss", "wave", "turn_around", "face_me", "sleep",
            "sing", "hum", "plant", "plant_trees", "count", "beckon", "drum", "throw_ball",
-           "hide_seek", "vanish")
+           "hide_seek", "vanish", "climb", "climb_top", "come_down")
 ALL = HELD + ONESHOT
 
 PATTERNS: list[tuple[str, str]] = [
@@ -49,6 +49,9 @@ PATTERNS: list[tuple[str, str]] = [
     ("cover_eyes", r"\b(cover (your )?eyes|peekaboo|peek a boo)\b"),
     ("flex", r"\b(flex|show (me )?your muscles?|strong pose)\b"),
     ("yawn", r"\b(yawn|yawning)\b"),
+    ("climb_top", r"\b(climb to the top|go to the top|peek from (the )?top|hang from the top|top of the screen)\b"),
+    ("climb", r"\b(climb( up)?|get on (the |my )?window|stand on (the |my )?window|go up)\b"),
+    ("come_down", r"\b(come down|get down|jump down)\b"),
     ("hide_seek", r"\b(hide and seek|hide ?(and|n|&) ?seek|play hide|go hide|hide from me)\b"),
     ("vanish", r"\b(vanish|disappear|go invisible|poof)\b"),
     ("throw_ball", r"\b(throw (the |a |me the )?ball( at me)?|throw it at me|play catch|hit me with the ball)\b"),

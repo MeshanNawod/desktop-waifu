@@ -93,8 +93,13 @@ LINES: dict[str, list[str]] = {
 
 
 def line(feeling: str, part: str, zone: str = "") -> str:
-    pool = (LINES.get(f"{feeling}:{zone}") or LINES.get(f"{feeling}:{part}") or LINES.get(f"{feeling}:*")
-            or ["..."])
+    from .reactions import TRANSLATED          # her lines in your chosen language (language.py)
+    pool = None
+    if TRANSLATED:
+        pool = (TRANSLATED.get(f"feel:{feeling}:{zone}") or TRANSLATED.get(f"feel:{feeling}:{part}")
+                or TRANSLATED.get(f"feel:{feeling}:*"))
+    pool = pool or (LINES.get(f"{feeling}:{zone}") or LINES.get(f"{feeling}:{part}") or LINES.get(f"{feeling}:*")
+                    or ["..."])
     return random.choice(pool)
 
 

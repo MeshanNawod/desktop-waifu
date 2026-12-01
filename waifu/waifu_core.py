@@ -140,6 +140,9 @@ class CharacterWindow(QWidget):
         self._lift_t = 0.0
         self._hand_walk = False
         self.walk_free = False                 # True while she walks past the screen edge (hide and seek)
+        self.upside_down = False               # hanging from the top of the screen, peeking down
+        from .climb import Climber
+        self.climber = Climber(self)
         self._free_after = 1e9
         self.gestures = GestureListener(self)
         self.gestures.gesture.connect(self._on_gesture)
@@ -245,7 +248,7 @@ class CharacterWindow(QWidget):
 
     def set_busy(self, busy: bool) -> None:
         self.busy = busy
-        if busy and self.state == WALK:
+        if busy and self.state == WALK and not self.walk_free:
             self._set_state(IDLE)
         if busy and self.state == SLEEP:
             self.wake()
@@ -254,8 +257,8 @@ class CharacterWindow(QWidget):
         self.talking = talking
         if not talking:
             self.ctx.mouth = 0.0
-        elif self.state == WALK:
-            self._set_state(IDLE)
+        elif self.state == WALK and not self.walk_free and not self._hand_walk:
+            self._set_state(IDLE)          # she stops to talk (unless she's on her way somewhere on purpose)
 
     def wake(self) -> None:
         if self.state == SLEEP:
@@ -287,6 +290,9 @@ class CharacterWindow(QWidget):
 
     def _floor(self) -> tuple[float, float, float]:
         """(left, right, ground_y) for the window, using the screen under her centre."""
+        on = self.climber.floor() if hasattr(self, "climber") else None
+        if on is not None:                      # standing on top of one of your windows
+            return on
         c = QPoint(round(self.px + self.width() / 2), round(self.py + self.height() / 2))
         screen = QGuiApplication.screenAt(c) or QGuiApplication.primaryScreen()
         g = screen.availableGeometry()  # excludes the taskbar -> its top edge is the floor
@@ -294,6 +300,8 @@ class CharacterWindow(QWidget):
         return float(g.left()), float(g.right() - self.width()), float(ground)
 
     def _decide(self) -> None:
+        if self.climber.mode:                    # busy climbing / peeking from the top
+            return
         left, right, _ = self._floor()
         a = max(0.0, min(1.0, self.cfg.activity))
         idle_for = time.monotonic() - self.last_interaction
@@ -352,6 +360,13 @@ class CharacterWindow(QWidget):
                     return
             self._set_state(IDLE, duration=random.uniform(10, 20))
             return
+        if self.climber.surface is not None and random.random() < 0.3 and self.state != SIT:
+            self.climber.jump_down()               # had enough of the view up here: hop down
+            return
+        if self.boredom > 0.5 and not self.busy and random.random() < 0.1:
+            # bored: off on a little adventure, up onto one of your windows or to the top of the screen
+            if (random.random() < 0.7 and self.climber.climb_window()) or self.climber.climb_to_top():
+                return
         if self.legs > 1.0:                        # been standing a long time: tired legs, she sits to rest
             self.legs = 0.0
             self.sat_down = now
@@ -467,18 +482,22 @@ class CharacterWindow(QWidget):
         ctx.expr = self.expressions.update(dt, mood, ctx.emotion if self._emotion_left > 0 else None)
         self._rub = max(0.0, self._rub - dt * 120)
 
+        climbing = self.climber.tick(dt)
         left, right, ground = self._floor()
         st = self.state
 
-        if st == DRAG:
-            pass  # position driven by mouse
+        if st == DRAG or climbing:
+            pass  # position driven by mouse (or she's climbing)
         elif st == FALL or self.py < ground - 1:
             if st != FALL:
                 self._set_state(FALL)
             self.vy += GRAVITY * dt
             self.vx *= 0.995
             self.px += self.vx * dt
+            prev_py = self.py
             self.py += self.vy * dt
+            if self.vy > 0 and self.climber.surface is None and self.climber.catch(prev_py, self.py):
+                left, right, ground = self._floor()          # landed on top of a window
             if self.px < left or self.px > right:
                 self.px = max(left, min(right, self.px))
                 self.vx = -self.vx * 0.5
@@ -498,7 +517,7 @@ class CharacterWindow(QWidget):
             self.py = ground
             self.next_action -= dt
             if st == WALK:
-                if self.busy or self.talking:
+                if (self.busy or self.talking) and not self.walk_free and not self._hand_walk:
                     self._set_state(IDLE, duration=2)
                 else:
                     step = self.cfg.walk_speed * self._walk_mul * dt * (-1 if self.ctx.facing_left else 1)
@@ -570,6 +589,9 @@ class CharacterWindow(QWidget):
             return
         p = QPainter(self)
         p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+        if self.upside_down:                     # hanging from the top of the screen, peeking down at you
+            p.translate(self.width(), self.height())
+            p.rotate(180)
         p.drawImage(0, 0, self._frame)
         if self.ctx.holding:
             self._paint_held(p)
@@ -1095,6 +1117,8 @@ class CharacterWindow(QWidget):
 
     def _start_lift(self, zone: str) -> None:
         """Picked up. Grabbing a hand or leg lifts her by that limb: she dangles from it and struggles."""
+        self.climber.cancel()
+        self.climber.surface = None
         self._dragging = True
         self._drag_samples.clear()
         limb = LIMB_ALIAS.get(zone, zone) if zone in LIMBS else ""

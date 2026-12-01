@@ -1,0 +1,623 @@
+{
+ "head_gentle": [
+  "Oluwa athagana ekata aasai~",
+  "Hehe... thawa tikak karannako~"
+ ],
+ "head_tap": [
+  "Hmm? Mata katha kalada?",
+  "Ow ow, methana innawa~"
+ ],
+ "head_pet": [
+  "Aah~ oluwa athagana eka hari sanipai...",
+  "Thawa karanna... nawaththanna epa~"
+ ],
+ "head_rough": [
+  "Aiyo! Oluwata gahanna epa!",
+  "Ridenawa! Ai ehema karanne?!"
+ ],
+ "hand_gentle": [
+  "Athin allagannawada? Hehe~",
+  "Oyage atha hari unusum..."
+ ],
+ "hand_tap": [
+  "Hi~!",
+  "Atha dila acharaya karamuda?"
+ ],
+ "hand_pet": [
+  "Atha allagena inna eka hari lassanai~",
+  "Mage atha athaarinna epa..."
+ ],
+ "hand_rough": [
+  "Aiyo, mage atha!",
+  "Hemin! Ridenawa!"
+ ],
+ "cheek_gentle": [
+  "E... e kammula...",
+  "Lajjai ne~"
+ ],
+ "cheek_tap": [
+  "Puni~!",
+  "Mage kammula piti wage neda?"
+ ],
+ "cheek_pet": [
+  "Kammula mirikanna epa... hehe~",
+  "Rathu wenawa ne..."
+ ],
+ "cheek_rough": [
+  "Aiyo! Mage muna!",
+  "Ai mata gahanne...?"
+ ],
+ "eyes_gentle": [
+  "Aah, as wahaganna wenawa~",
+  "Hehe, penne na!"
+ ],
+ "eyes_tap": [
+  "Ahata angili gahanna epa!",
+  "Aiyo, mage asa!"
+ ],
+ "eyes_rough": [
+  "Aiyo! Asa ridenawa!",
+  "Ai ehema karanne?!"
+ ],
+ "hair_gentle": [
+  "Konde athagana ekata aasai~",
+  "Mage konde lassanada?"
+ ],
+ "hair_tap": [
+  "Konde awul karanna epa~",
+  "Hmm?"
+ ],
+ "hair_pet": [
+  "Konde piranna wage... sanipai~",
+  "Hehe, thawa karanna~"
+ ],
+ "hair_rough": [
+  "Aiyo! Konden adinna epa!",
+  "Ridenawa! Athaarinna!"
+ ],
+ "hair_tug": [
+  "Ei! Mage konde!",
+  "Adinna epa~!"
+ ],
+ "body_gentle": [
+  "Hehe, kiti kawanawa~",
+  "Mmm?"
+ ],
+ "body_tap": [
+  "Hmm? Mokada?",
+  "Maawa call kalada?"
+ ],
+ "body_pet": [
+  "Hehe~ hari sanipai",
+  "Thawa tikak~"
+ ],
+ "body_rough": [
+  "Aiyo! Ridenawa!",
+  "Hemin! Mama bonikkek newei!"
+ ],
+ "legs_gentle": [
+  "Eek! Kakul kiti kawanawa!",
+  "Hehe, ethana nam epa~"
+ ],
+ "legs_rough": [
+  "Aiyo! Kakulata gahanna epa!",
+  "Ridenawa!"
+ ],
+ "skirt_rough": [
+  "Ei! Eka mage anduma!",
+  "Athaarinna! Lajjai!"
+ ],
+ "chest_rough": [
+  "Ei! Ath penna thiyaganna!",
+  "Koheda atha thiyanne?!"
+ ],
+ "sensitive_shy": [
+  "E... eka nam lajjai...",
+  "E... ethana allanna epa..."
+ ],
+ "sensitive_scold": [
+  "Ei! Koheda atha thiyanne?!",
+  "Hmph! Ashishtai!"
+ ],
+ "hurt_repeat": [
+  "Ai mata digatama gahanne...?",
+  "Mata dukai..."
+ ],
+ "struggle_hand": [
+  "Maawa bimin thiyanna!",
+  "Athaarinna! Bayai!"
+ ],
+ "struggle_leg": [
+  "Udu yatikuru! Maawa bimin thiyanna!",
+  "Aiyo, le oluwata yanawa!"
+ ],
+ "struggle_body": [
+  "Wow! Usai! Maawa bimin thiyanna!",
+  "Maawa allagannawada? Hehe..."
+ ],
+ "broke_free": [
+  "Hehe! Beruna~",
+  "Maawa allaganna ba!"
+ ],
+ "put_down": [
+  "Happe... bima nam hondai.",
+  "Sthuthi~"
+ ],
+ "cute_jump": [
+  "Hop~!",
+  "Yaah~!"
+ ],
+ "cute_twirl": [
+  "Karakenawa~!",
+  "Lassanada?"
+ ],
+ "cute_nya": [
+  "Nya~!",
+  "Miyau~"
+ ],
+ "cute_heart": [
+  "Oyata~!",
+  "Adarei~"
+ ],
+ "cute_kiss": [
+  "Mwah~!",
+  "Meka oyata~"
+ ],
+ "cute_wave": [
+  "Hi hi~!",
+  "Ayubowan~!"
+ ],
+ "sit_down": [
+  "Hari, wadi wenawa~",
+  "Aah, sanipai."
+ ],
+ "stand_up": [
+  "Hari! Nagittha~",
+  "Aayeth nagittha!"
+ ],
+ "knocked": [
+  "Aiyo... oluwa karakenawa...",
+  "Tharu penawa..."
+ ],
+ "get_up": [
+  "Hmph... aayeth nagittha.",
+  "Eka nam riduna..."
+ ],
+ "attention": [
+  "Ei... maawa amathaka welada?",
+  "Matath tikak welawa denna~"
+ ],
+ "forgive": [
+  "Hari... mama samawa denawa.",
+  "Hmm... aaye karanna epa honde."
+ ],
+ "happy_burst": [
+  "Mata hari sathutui~!",
+  "Oya inna eka godak hondai!"
+ ],
+ "wake_gentle": [
+  "Mmm... aah, oyada? Suba udesanak~",
+  "*yawn* ...mama nidagenada hitiye?"
+ ],
+ "wake_rough": [
+  "Ha?! Mokada?! Mama nagittha!",
+  "Ai maawa aharawwe...?"
+ ],
+ "fall_asleep": [
+  "Mmm... tikak nidaganna...",
+  "*yawn* ...suba rathriyak..."
+ ],
+ "welcome_back": [
+  "Aapahu awa! Oyawa mathak una~",
+  "Oya awa! Sathutui~"
+ ],
+ "user_left": [
+  "E... koheda giye?",
+  "Hmm... thaniyama..."
+ ],
+ "music_start": [
+  "Oh! Sindu~",
+  "Me sinduwata aasai!"
+ ],
+ "music_stop": [
+  "Aah, sinduwa iwarai...",
+  "Thawa sindu danna~"
+ ],
+ "angry_hit": [
+  "Hmph! Mata tharahai!",
+  "Ai mata gahanne?! Katha na!"
+ ],
+ "angry_reject": [
+  "Hmph! Allanna epa!",
+  "Mata thama tharahai!"
+ ],
+ "forgive_angry": [
+  "Hari hari... samawa denawa.",
+  "Aaye nam karanna epa!"
+ ],
+ "calm_down": [
+  "Hmm... dan hondai.",
+  "Hari, tharaha giya."
+ ],
+ "pet_petted": [
+  "Hehe, eyata aasai~",
+  "Hurathal pätiya~"
+ ],
+ "her_pets": [
+  "Honda lamaya~ honda lamaya~",
+  "Oya hari hurathal!"
+ ],
+ "her_hugs": [
+  "Badaagannawa~!",
+  "Mmm, hari mrudui~"
+ ],
+ "kick": [
+  "Hiya!",
+  "Goal!"
+ ],
+ "angry_kick": [
+  "Hmph! *payin gahanawa*",
+  "Onna boleta!"
+ ],
+ "bonk": [
+  "Aiyo!! Mata dewal wisi karanna epa!",
+  "Ei! Oluwata waduna! Hmph!"
+ ],
+ "throw": [
+  "Allaganna~!",
+  "Enawa enawa~!"
+ ],
+ "hit_cursor": [
+  "Hariyatama waduna! ✨",
+  "Allagaththa, hehe~"
+ ],
+ "missed_cursor": [
+  "Ane, waraduna...",
+  "Ei, oya panala giya!"
+ ],
+ "given": [
+  "Matada? Sthuthi~!",
+  "Yay, thaggak!"
+ ],
+ "tea": [
+  "The welawa~ oyatath oneda?",
+  "Aah... unu the thamai hondama."
+ ],
+ "break": [
+  "Godak wela wada kala ne... podi wiweekayak gamu?",
+  "Tikak nagitala awidinnako~"
+ ],
+ "water": [
+  "Wathura bonna amathaka karanna epa!",
+  "Wathura tikak bomuda?"
+ ],
+ "eyes": [
+  "Aswalata podi wiweekayak denna~",
+  "Tikak aetha balannako, as mahansi."
+ ],
+ "night": [
+  "Raa wela... nidaganna welawa neda?",
+  "Godak raa wenakam inna epa... mata dukai."
+ ],
+ "plant_bloom": [
+  "Balanna! Mala pipila!",
+  "Wow, hari lassanai!"
+ ],
+ "climb_start": [
+  "Hup! Mama udata yanawa~",
+  "Mama naginawa balannako!"
+ ],
+ "on_window": [
+  "Yay, awa! Mona lassana view ekakda~",
+  "Hehe, mama oyage window eka uda!"
+ ],
+ "land_window": [
+  "Appa! ...window ekak udata waetuna!",
+  "Beruna! Hehe~"
+ ],
+ "jump_down": [
+  "Wheee~!",
+  "Pahalata enawa!"
+ ],
+ "peek": [
+  "Peekaboo~ methana uda indan!",
+  "Uda balanna! Mamai!"
+ ],
+ "drop_from_top": [
+  "Ane! Allagannako~!",
+  "Atha lissuwa!"
+ ],
+ "sit_tired": [
+  "Happe... kakul mahansi. Tikak wadi wenawa~",
+  "Podi wiweekayak gannam..."
+ ],
+ "stand_rested": [
+  "Hari! Mahansiya giya~",
+  "Hup! Podi awidimak yamu."
+ ],
+ "startle": [
+  "Kya?! E mokakda?!",
+  "Eek! Baya una!"
+ ],
+ "startle_awake": [
+  "Ha?! Mokada?! Aharuna!",
+  "E saddeda?"
+ ],
+ "lift_head": [
+  "Aiyo! Oluwen ussanna epa!",
+  "Ridenawa! Maawa bimin thiyanna!"
+ ],
+ "lift_waist": [
+  "Wow! Maawa ussagenada?!",
+  "Hehe... meka nam hondai"
+ ],
+ "hand_walk": [
+  "Ekata yamu~",
+  "Atha allagena! Koheda yanne?"
+ ],
+ "hand_walked": [
+  "Lassana awidimak~",
+  "Aayeth! Aayeth!"
+ ],
+ "lean_in": [
+  "Ae... ai mechchara langata?!",
+  "Ehema balanna epa~"
+ ],
+ "you_smiled": [
+  "Oya hina wenawa~ matath sathutui!",
+  "E hinawa dakka!"
+ ],
+ "hide_vanish": [
+  "Bye bye~ mama gamanak yanawa!",
+  "Ikmanata ennam~"
+ ],
+ "hide_behind": [
+  "Shh... mama hangila~",
+  "Hoyagannako~"
+ ],
+ "found_peek": [
+  "Ane, hoyagaththa!",
+  "Hehe, mama methana~"
+ ],
+ "found_boo": [
+  "Mama awa~! Maawa mathak unada?",
+  "Tada! Aapahu awa!"
+ ],
+ "pose_ok": [
+  "Hari~!",
+  "Mehemada?",
+  "Tada~!"
+ ],
+ "pose_cant": [
+  "Ane, dan eka karanna ba...",
+  "Hmm... passe karamu?"
+ ],
+ "pose_ayubowan": [
+  "Ayubowan! 🙏",
+  "Ayubowan~ suba dawasak!"
+ ],
+ "pose_yawn": [
+  "Haah~ nidimathai...",
+  "*yawn* ...the ekak one."
+ ],
+ "privacy_on": [
+  "Hari! Mama mukuth balanne na, ahanneth na.",
+  "Privacy on! Mama as wahagaththa~"
+ ],
+ "privacy_off": [
+  "Aayeth mata penawa~",
+  "Hari, aayeth mama oya ekka~"
+ ],
+ "feel:joy:head": [
+  "Hehe~ oluwa athagana eka thamai hondama!",
+  "Mmm~ thawa karanna!"
+ ],
+ "feel:joy:hair": [
+  "Mage kondeta aasada? Hehe~",
+  "Konde ekka sellam karaddi kiti kawanawa!"
+ ],
+ "feel:joy:face": [
+  "Hehe~",
+  "Hi hi~"
+ ],
+ "feel:joy:nose": [
+  "Boop! Hehe, ahu una~",
+  "Boop boop~!"
+ ],
+ "feel:joy:cheek": [
+  "Hehe, kammula kiti kawanawa~",
+  "Mrudui neda? Hehe."
+ ],
+ "feel:joy:eyes": [
+  "Peekaboo~! Hehe.",
+  "Kawda me~?"
+ ],
+ "feel:joy:mouth": [
+  "Mmm? Hehe, maawa nishshabda karanawada?",
+  "Mmph~"
+ ],
+ "feel:joy:hand": [
+  "Atha allaganna eka mata hari sathutui~",
+  "Atha athaarinna epa~"
+ ],
+ "feel:joy:body": [
+  "Ahaha! Nawaththanna, kiti kawanawa!",
+  "Hehe, ethana kiti!"
+ ],
+ "feel:joy:legs": [
+  "Hehe, mage kakul kiti kawanawa!",
+  "Eek, kiti!"
+ ],
+ "feel:joy:*": [
+  "Yay~!",
+  "Hehe~!"
+ ],
+ "feel:fear:head": [
+  "Eek! Gahanna epa... please...",
+  "Ba... bayai..."
+ ],
+ "feel:fear:face": [
+  "Aiyo! Mage asa! Bayai...",
+  "Epa..."
+ ],
+ "feel:fear:eyes": [
+  "Aiyo! Mage asa! Bayai...",
+  "Asata epa..."
+ ],
+ "feel:fear:hand": [
+  "Aiyo, atha ridenawa... athaarinna.",
+  "Please athaarinna..."
+ ],
+ "feel:fear:legs": [
+  "Waah, epa, mama waetenawa!",
+  "Bayai!"
+ ],
+ "feel:fear:*": [
+  "*wewlanawa* Na... nawaththanna...",
+  "Bayai..."
+ ],
+ "feel:anger:head": [
+  "Aiyo! Ei! Riduna! Hmph!",
+  "Oluwata gahanna epa!"
+ ],
+ "feel:anger:hair": [
+  "Aiyo, konden adinna epa! Hmph!",
+  "Athaarinna!"
+ ],
+ "feel:anger:face": [
+  "Oya mata kammul paharak dunnada?! Hmph!",
+  "Mokakda e kale?!"
+ ],
+ "feel:anger:mouth": [
+  "Ei! Katata newei! Hmph!",
+  "Epa!"
+ ],
+ "feel:anger:hand": [
+  "Aiyo! Athata gahanna epa!",
+  "Hmph!"
+ ],
+ "feel:anger:chest": [
+  "Ashishtaya! Ath ayin karanna! Hmph!",
+  "Koheda atha thiyanne?!"
+ ],
+ "feel:anger:body": [
+  "Aiyo! Eka wihiluwak newei!",
+  "Hmph!"
+ ],
+ "feel:anger:*": [
+  "Hmph! Mata oya ekka tharahai!",
+  "Katha na!"
+ ],
+ "feel:sadness:head": [
+  "*husma adinawa*... eka aththatama riduna...",
+  "Ai...?"
+ ],
+ "feel:sadness:face": [
+  "*kandulu enawa* ...eka aththatama riduna...",
+  "Ane..."
+ ],
+ "feel:sadness:eyes": [
+  "*kandulu enawa* ...asa ridenawa...",
+  "Ane..."
+ ],
+ "feel:sadness:mouth": [
+  "Aiyo... thola... *handanawa*",
+  "Ridenawa..."
+ ],
+ "feel:sadness:body": [
+  "Aiyo... *handanawa*",
+  "Ridenawa..."
+ ],
+ "feel:sadness:*": [
+  "*husma adinawa*... hari...",
+  "Mata dukai..."
+ ],
+ "feel:disgust:face": [
+  "Eww, cursor eka katata danna epa!",
+  "Appo!"
+ ],
+ "feel:disgust:chest": [
+  "Eww, epa. Nawaththanna.",
+  "Appo, epa!"
+ ],
+ "feel:disgust:legs": [
+  "Eww, kakulata newei!",
+  "Appo!"
+ ],
+ "feel:disgust:*": [
+  "Appo, hari, athi. Eww.",
+  "Epa epa!"
+ ],
+ "feel:surprise:head": [
+  "Ha?! Aa, oyada?",
+  "Eek! Oya neda?"
+ ],
+ "feel:surprise:face": [
+  "Hiya! Mage nahaya!",
+  "E?!"
+ ],
+ "feel:surprise:eyes": [
+  "Ha?! Mage asa!",
+  "E?!"
+ ],
+ "feel:surprise:hand": [
+  "Oh! Atha allaganna oneda?",
+  "E? Hehe~"
+ ],
+ "feel:surprise:chest": [
+  "Kya?! E... e mokakda?!",
+  "Eek!"
+ ],
+ "feel:surprise:body": [
+  "Hiya! Horen enna epa!",
+  "Baya una!"
+ ],
+ "feel:surprise:legs": [
+  "Waah! Mage kakula!",
+  "Eek!"
+ ],
+ "feel:surprise:*": [
+  "Waah! Baya kala ne!",
+  "E?!"
+ ],
+ "feel:guilt:*": [
+  "...kalin oyata ke gahuwata samawenna.",
+  "Mata samawenna..."
+ ],
+ "feel:guilt:head": [
+  "*bima balanawa* ...oyata tharaha naddha? Samawenna...",
+  "Samawenna..."
+ ],
+ "feel:shame:chest": [
+  "Kya! E... ethana allanna epa! *muna wahagannawa*",
+  "Lajjai!"
+ ],
+ "feel:shame:face": [
+  "*muna wahagannawa* E... ehema balanna epa...",
+  "Lajjai..."
+ ],
+ "feel:shame:hand": [
+  "A... atha allaganna eka... lajjai...",
+  "Hehe... lajjai"
+ ],
+ "feel:shame:hair": [
+  "*hangenawa* Konde awul, balanna epa...",
+  "Lajjai..."
+ ],
+ "feel:shame:legs": [
+  "Ka... kakul newei! Lajjai!",
+  "Epa!"
+ ],
+ "feel:shame:*": [
+  "*muna wahagannawa* Harima lajjai...",
+  "Lajjai..."
+ ],
+ "feel:pride:head": [
+  "Hehe~ mama hondata kala neda? Thawa praise karanna!",
+  "Mama dakshai neda?"
+ ],
+ "feel:pride:*": [
+  "Hehe, mama hondai neda?",
+  "Aadambarai~"
+ ]
+}

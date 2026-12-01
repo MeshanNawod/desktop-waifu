@@ -337,6 +337,18 @@ or say "forget the trick good night".
 - **Touch her any way:** drag her hand and it goes right where your cursor is, even onto her own chest, cheek or head,
   and stays there for a moment. Grab and pull her hair or the hem of her clothes.
 
+## She climbs your windows
+
+- **Climb onto a window:** she walks to the side of one of your windows (the scroll-bar side or the other edge),
+  climbs up hand over hand with her back to you, and pulls herself up onto the top. Up there she walks around, sits
+  with her legs dangling, then hops down. If you move the window she rides along; if you close it she falls.
+- **Peek from the top:** she climbs the side of your screen all the way up, flips over and **hangs upside down from
+  the top edge**, peeking down at you and creeping along, until her hands slip and she drops.
+- **Lands on windows:** drop her (or let her fall) above a window and she lands on top of it.
+- Say *"climb"*, *"go to the top"*, *"come down"*, or use Poses → 🧗. When she's bored she sometimes goes climbing
+  by herself. Only window rectangles are used, never what's in them. Maximised windows can't be climbed (they fill
+  the screen), but she can always climb the screen edges.
+
 ## She speaks your language
 
 Right-click → **🌐 Language**: English, සිංහල Sinhala, **Singlish** (Sinhala in English letters), தமிழ் Tamil,
@@ -344,8 +356,9 @@ Right-click → **🌐 Language**: English, සිංහල Sinhala, **Singlish*
 Russian, Spanish, Portuguese, French, German, Italian, or **auto** (she answers in whatever language you write).
 
 - Her AI replies in that language, and her voice switches to a matching Microsoft neural voice.
-- Her own little lines (reactions, jokes, reminders) are **translated once** by her AI when you choose the language and
-  saved on your PC, so they work offline after that.
+- **Sinhala and Singlish work straight away**: their lines ship with the app, so she speaks them even without an AI brain.
+- For other languages her own little lines (reactions, jokes, reminders) are **translated once** by her AI when you
+  choose the language and saved on your PC, so they work offline after that.
 - If Windows has no offline voice for the language, she offers to open *Settings → Speech* so you can download one.
 
 ## Finger and toe physics
